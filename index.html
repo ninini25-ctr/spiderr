@@ -27088,11 +27088,11 @@ window.showMemory=()=>{
   }
   document.querySelector(".device").appendChild(div);
 
-  // ===== 📥 导出回忆为 TXT =====
+ // ===== 📥 导出回忆为 TXT（移动端 Web Share API + 安全降级双重保障） =====
   const exportBtn = div.querySelector("#exportMemoryBtn");
   if (exportBtn) {
-    exportBtn.onclick = () => {
-      // 1. 承诺确认（两次，务必让玩家知情）
+    exportBtn.onclick = async () => {
+      // 1. 承诺确认
       const vow = confirm(
         "📥 导出回忆前，请你确认以下承诺：\n\n" +
         "你导出的全部内容（剧情、阶段、锚点、你的行动选择）\n" +
@@ -27103,6 +27103,10 @@ window.showMemory=()=>{
         "点「取消」= 放弃导出。"
       );
       if (!vow) { toast("已取消导出"); return; }
+
+      exportBtn.disabled = true;
+      const originalBtnText = exportBtn.textContent;
+      exportBtn.textContent = "⏳ 正在生成...";
 
       try {
         // 2. 组装 TXT 内容
@@ -27124,14 +27128,12 @@ window.showMemory=()=>{
         lines.push("【当前阶段】" + (curPhase ? curPhase.name : "未知"));
         lines.push("");
 
-        // ★ 承诺声明写进文件开头
         lines.push("────────────────────────────────────────");
         lines.push("⚠️ 本文件仅供导出者个人收藏回顾。");
         lines.push("⚠️ 不得用于同人文 / 小说创作，不得公开发布或传播。");
         lines.push("────────────────────────────────────────");
         lines.push("");
 
-        // ★ 已完成的阶段锚点一览
         lines.push("══════════ 📌 已推进的阶段锚点 ══════════");
         lines.push("");
         const doneMap = st.doneBeats || {};
@@ -27144,23 +27146,17 @@ window.showMemory=()=>{
           lines.push("");
         });
 
-        // ★ 逐段剧情 + 玩家选择
         lines.push("══════════ 📖 剧情回忆（共 " + history.length + " 段）══════════");
         lines.push("");
         history.forEach((h, i) => {
-          // 该段所属阶段（history 里存了 _anchor）
           let phaseName = "";
           if (typeof h._anchor === "number" && WORLD.timeline[h._anchor]) {
             phaseName = "（" + WORLD.timeline[h._anchor].name + "）";
           }
           lines.push("──────── 第 " + (i + 1) + " 段 " + phaseName + " ────────");
           lines.push("");
-          // 去掉剧情里的标记符号，保留纯文本
           const cleanStory = String(h.story || "")
-            .replace(/\*\*/g, "")
-            .replace(/＊/g, "")
-            .replace(/\*/g, "")
-            .trim();
+            .replace(/\*\*/g, "").replace(/＊/g, "").replace(/\*/g, "").trim();
           lines.push(cleanStory);
           lines.push("");
           lines.push("➤ 你的选择：" + (h.choice || "（无）"));
@@ -27171,7 +27167,6 @@ window.showMemory=()=>{
           }
         });
 
-        // ★ 当前正在进行的那一段（还没选择）
         if (st.currentStory) {
           lines.push("──────── 当前段（进行中）────────");
           lines.push("");
@@ -27185,22 +27180,81 @@ window.showMemory=()=>{
         lines.push("—— 回忆到此结束 · 仅供个人收藏 ——");
 
         const content = lines.join("\n");
-
-        // 3. 下载
-        const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
         const dateStr = now.getFullYear() + "-" + (now.getMonth() + 1) + "-" + now.getDate();
-        a.href = url;
-        a.download = "蜘蛛侠世界线回忆_" + (profile.name || "存档") + "_" + dateStr + ".txt";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 3000);
+        const fileName = "蜘蛛侠世界线回忆_" + (profile.name || "存档") + "_" + dateStr + ".txt";
 
-        toast("✅ 回忆已导出（仅供个人收藏）");
+        // ============================================================
+        // 🚀 多种安全导出策略分流
+        // ============================================================
+        let exportSuccess = false;
+
+        // 策略 1：移动端优先使用 Web Share API (隔空投送 / 保存到系统文件 / 微信分享)
+        if (navigator.share && navigator.canShare) {
+          try {
+            const file = new File([content], fileName, { type: "text/plain;charset=utf-8" });
+            if (navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                title: "蜘蛛侠世界线回忆",
+                text: "我的蜘蛛侠世界线回忆存档",
+                files: [file]
+              });
+              exportSuccess = true;
+              toast("✅ 已调起系统分享 / 保存");
+            }
+          } catch (shareErr) {
+            // 用户主动取消分享 (AbortError) 时不抛出异常，不再执行降级下载
+            if (shareErr.name === "AbortError") {
+              toast("已取消分享");
+              return;
+            }
+            console.warn("[WebShare 失败，尝试降级普通下载]", shareErr);
+          }
+        }
+
+        // 策略 2：普通下载降级（带防跳出当前窗口保护）
+        if (!exportSuccess) {
+          try {
+            const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            // ★ 关键防崩：指定 _blank 且不挂载到视口影响当前导航
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.style.display = "none";
+            document.body.appendChild(a);
+
+            // 触发安全点击
+            a.click();
+
+            setTimeout(() => {
+              document.body.removeChild(a);
+              // 延时 60 秒后才销毁 URL，给移动端系统足够的回调时间
+              setTimeout(() => URL.revokeObjectURL(url), 60000);
+            }, 500);
+
+            toast("✅ 回忆文件已开始下载");
+            exportSuccess = true;
+          } catch (dlErr) {
+            console.warn("[降级下载失败]", dlErr);
+          }
+        }
+
+        // 策略 3：若前两步在特定受限环境下仍失败，提供剪贴板复制保底
+        if (!exportSuccess) {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(content);
+            toast("⚠️ 环境限制下载，已将全文复制到剪贴板！");
+          } else {
+            throw new Error("当前环境禁用了文件下载，请截屏保存或更换主流浏览器");
+          }
+        }
       } catch (e) {
         toast("导出失败：" + (e.message || "未知错误"));
+      } finally {
+        exportBtn.disabled = false;
+        exportBtn.textContent = originalBtnText;
       }
     };
   }
