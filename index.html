@@ -25256,6 +25256,59 @@ onBack() {
     .dt-hist-item:hover{border-color:var(--accent-2);transform:translateX(2px);}
     .dt-hist-title{font-size:13px;font-weight:700;color:var(--text);}
     .dt-hist-meta{font-size:11px;color:var(--muted);margin-top:4px;}
+    /* ===== 第 8 节 · 约会工具栏 / 历史单选 / 导出预览 ===== */
+    .dt-toolbar{display:grid;grid-template-columns:repeat(6,1fr);gap:var(--sp-2);margin-bottom:var(--sp-3);}
+    .dt-toolbar .th-btn{flex:none;min-width:0;padding:var(--sp-2) var(--sp-1);font-size:var(--font-size-small);line-height:1.3;white-space:nowrap;}
+    .dt-toolbar .dt-tool-main{grid-column:span 2;}
+    .dt-toolbar .dt-tool-aux{grid-column:span 3;}
+    .dt-toolbar .dt-tool-back{box-shadow:inset 2px 0 0 color-mix(in srgb,var(--accent-2) 55%,transparent);}
+    .dt-toolbar .th-btn:disabled{opacity:.4;cursor:not-allowed;border-color:var(--line);}
+    .dt-hist-item{display:flex;align-items:center;gap:var(--sp-3);cursor:default;}
+    .dt-hist-item:hover{transform:none;border-color:var(--line);}
+    .dt-hist-info{flex:1;min-width:0;cursor:pointer;}
+    .dt-hist-title,.dt-hist-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .dt-hist-check{flex:none;width:18px;height:18px;border-radius:var(--r-pill);border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);transition:all var(--dur-1) var(--ease);}
+    .dt-hist-item.is-selected{border-color:var(--accent-2);background:color-mix(in srgb,var(--accent-2) 8%,var(--panel));box-shadow:var(--sh-xs);}
+    .dt-hist-item.is-selected .dt-hist-check{border-color:var(--accent-2);background:var(--accent-2);color:#fff;}
+    .dt-hist-ops{flex:none;display:flex;align-items:center;gap:var(--sp-2);}
+    .dt-hist-btn{padding:6px 10px;border-radius:var(--r-xs);border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:var(--font-size-small);cursor:pointer;white-space:nowrap;min-height:44px;transition:border-color var(--dur-1) var(--ease);}
+    .dt-hist-btn:hover{border-color:var(--accent-2);}
+    .dt-exp-bar{display:flex;align-items:center;gap:var(--sp-2);margin:0 0 var(--sp-3);}
+    .dt-exp-bar-label{flex:1;min-width:0;font-size:var(--font-size-small);color:var(--muted);line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    .dt-exp-btn{flex:none;padding:9px 14px;border-radius:var(--r-xs);border:1px solid transparent;background:var(--accent-2);color:#fff;font-size:var(--font-size-small);font-weight:600;cursor:pointer;white-space:nowrap;min-height:44px;transition:filter var(--dur-1) var(--ease);}
+    .dt-exp-btn:hover{filter:brightness(1.08);}
+    .dt-exp-btn:disabled{opacity:.4;cursor:not-allowed;filter:none;}
+    .dt-exp-btn-ghost{background:var(--panel-2);border-color:var(--line);color:var(--text);}
+    .dt-exp-shell{max-width:520px;margin:0 auto;padding-bottom:var(--sp-8);}
+    .dt-exp-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) 0 var(--sp-3);margin-bottom:var(--sp-3);background:var(--bg);border-bottom:1px solid var(--line);}
+    .dt-exp-head h2{margin:0;flex:1;min-width:0;font-size:17px;font-weight:700;color:var(--text);}
+    .dt-exp-head .btn{width:auto;flex:none;padding:5px 14px;font-size:var(--font-size-small);}
+    .dt-exp-meta{padding:var(--sp-3) var(--sp-4);margin-bottom:var(--sp-4);background:var(--panel);border:1px solid var(--line);border-radius:var(--r-xs);font-size:var(--font-size-small);color:var(--muted);line-height:1.6;word-break:break-word;}
+    .dt-exp-tabs{display:flex;gap:var(--sp-2);margin-bottom:var(--sp-4);}
+    .dt-exp-tab{flex:1;min-height:44px;padding:8px;border-radius:var(--r-xs);border:1px solid var(--line);background:var(--panel);color:var(--muted);font-size:var(--font-size-small);cursor:pointer;transition:all var(--dur-1) var(--ease);}
+    .dt-exp-tab.on{border-color:var(--accent-2);background:color-mix(in srgb,var(--accent-2) 12%,var(--panel));color:var(--text);font-weight:700;}
+    .dt-exp-paper{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--sp-5) var(--sp-4);box-shadow:var(--sh-xs);}
+    .dt-exp-cover{position:relative;overflow:hidden;text-align:center;padding:var(--sp-5) var(--sp-3);border:1px solid var(--line);border-radius:var(--r-sm);background:linear-gradient(160deg,var(--panel),var(--panel-2));}
+    .dt-exp-cover::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),var(--accent-2));}
+    .dt-exp-cover-kicker{font-size:10px;letter-spacing:3px;font-weight:700;color:var(--muted);}
+    .dt-exp-cover-title{margin-top:var(--sp-2);font-size:21px;font-weight:800;letter-spacing:2px;color:var(--text);}
+    .dt-exp-cover-sub{margin-top:var(--sp-2);font-family:var(--font-dialogue);font-size:12px;line-height:1.6;color:var(--muted);}
+    .dt-exp-rule{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;line-height:1.6;color:var(--line);text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;margin:var(--sp-4) 0;}
+    .dt-exp-chapter{margin:var(--sp-5) 0 var(--sp-2);text-align:center;font-size:13px;font-weight:700;letter-spacing:1px;color:var(--text);}
+    .dt-exp-chapter::before,.dt-exp-chapter::after{content:"✦";color:var(--accent-2);font-weight:400;margin:0 var(--sp-2);}
+    .dt-exp-turn{text-align:center;font-size:11px;color:var(--muted);margin-bottom:var(--sp-3);}
+    .dt-exp-ending{display:inline-block;padding:2px 10px;border-radius:var(--r-pill);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));font-size:11px;color:var(--text);}
+    .dt-exp-story{margin:0 0 var(--sp-4);font-family:var(--font-dialogue);font-size:var(--font-size-base);line-height:1.9;color:var(--text);white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;}
+    .dt-exp-choice{display:flex;align-items:flex-start;gap:var(--sp-2);padding:var(--sp-3) var(--sp-4);margin-bottom:var(--sp-4);border-left:3px solid var(--accent-2);border-radius:var(--r-xs);background:color-mix(in srgb,var(--accent-2) 8%,var(--panel));font-size:var(--font-size-small);line-height:1.6;color:var(--text);word-break:break-word;overflow-wrap:anywhere;}
+    .dt-exp-choice::before{content:"♡";flex:none;font-size:14px;color:var(--accent-2);}
+    .dt-exp-sign{text-align:right;font-family:var(--font-dialogue);font-size:12px;line-height:1.8;color:var(--muted);}
+    .dt-exp-foot{margin-top:var(--sp-5);padding-top:var(--sp-3);border-top:1px dashed var(--line);text-align:center;font-size:11px;line-height:1.7;color:var(--muted);}
+    .dt-exp-raw{margin:0;padding:var(--sp-4);max-height:56vh;overflow-y:auto;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--r-sm);font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:11px;line-height:1.75;color:var(--text);white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;}
+    .dt-exp-actions{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:var(--sp-2);padding:var(--sp-3) 0 calc(var(--sp-2) + env(safe-area-inset-bottom,0px));margin-top:var(--sp-4);background:var(--bg);border-top:1px solid var(--line);}
+    .dt-exp-actions .btn{flex:1;width:auto;}
+    .dt-exp-status{flex:0 0 100%;font-size:var(--font-size-small);color:var(--muted);line-height:1.5;margin-bottom:var(--sp-2);min-height:1.5em;}
+    .dt-toolbar button:focus-visible,.dt-hist-btn:focus-visible,.dt-hist-info:focus-visible,.dt-exp-tab:focus-visible,.dt-exp-btn:focus-visible,.dt-hist-check:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px;}
+    @media(max-width:359px){.dt-toolbar .th-btn{font-size:11px;padding:8px 4px;line-height:1.2;white-space:normal;}.dt-hist-ops{flex-wrap:wrap;}.dt-exp-actions{flex-direction:column;}}
   `;
   document.head.appendChild(st);
 },
@@ -25340,7 +25393,11 @@ onBack() {
                 ${history.length ? `
           <div class="dt-sec">📁 过往的约会（${history.length}）</div>
           <div id="dtHistTags" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;-webkit-overflow-scrolling:touch;"></div>
-          <div id="dtHist"></div>
+          <div id="dtHist" role="radiogroup" aria-label="选择一场要导出的约会"></div>
+          <div class="dt-exp-bar">
+            <span class="dt-exp-bar-label" id="dtExpLabel" aria-live="polite">尚未选择约会，点选一场后可导出</span>
+            <button type="button" class="dt-exp-btn" id="dtExpBtn" aria-label="导出所选约会" disabled>📥 导出所选约会</button>
+          </div>
         ` : ""}
       </div>`;
 
@@ -25464,7 +25521,7 @@ onBack() {
     refreshStart();
     startBtn.onclick = () => this.startDate(body);
 
-        // ===== 约会历史：标签过滤 + 全量显示 =====
+        // ===== 约会历史：标签过滤 + 全量显示 + 单选导出 =====
     if (history.length) {
       // 提取所有出现过的联系人
       const histPeopleSet = new Set();
@@ -25473,9 +25530,35 @@ onBack() {
 
       // 当前过滤标签（null = 全部）
       if (!self._histFilter) self._histFilter = null;
+      // 选中键只用稳定 keyOf(h)，不用数组下标；入口校验是否仍命中 history
+      self._histSelectedId = self._histSelectedId || null;
+      if (self._histSelectedId && !history.some(h => self.keyOf(h) === self._histSelectedId)) {
+        self._histSelectedId = null;
+      }
 
       const tagsEl = body.querySelector("#dtHistTags");
       const histEl = body.querySelector("#dtHist");
+      const expBtn = body.querySelector("#dtExpBtn");
+      const expLabel = body.querySelector("#dtExpLabel");
+
+      // .is-selected / aria-checked / ✓○ 三重同步 + 全局导出条：纯局部 DOM 更新
+      const syncSelection = () => {
+        const sel = self._histSelectedId
+          ? history.find(h => self.keyOf(h) === self._histSelectedId)
+          : null;
+        histEl.querySelectorAll(".dt-hist-item").forEach(el => {
+          const on = !!sel && el.dataset.key === self._histSelectedId;
+          el.classList.toggle("is-selected", on);
+          const info = el.querySelector(".dt-hist-info");
+          if (info) info.setAttribute("aria-checked", on ? "true" : "false");
+          const chk = el.querySelector(".dt-hist-check");
+          if (chk) chk.textContent = on ? "✓" : "○";
+        });
+        if (expBtn) expBtn.disabled = !sel;
+        if (expLabel) expLabel.textContent = sel
+          ? "已选：" + String(sel.city || "未知城市") + " · " + String(sel.date || "")
+          : "尚未选择约会，点选一场后可导出";
+      };
 
       const renderHistList = () => {
         // 标签栏
@@ -25496,34 +25579,68 @@ onBack() {
         if (!filtered.length) {
           histEl.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:20px;">没有和「${esc(self._histFilter)}」的约会记录</div>`;
         } else {
-          histEl.innerHTML = filtered.map((h, fi) => {
-            // 找到在原始 history 里的真实索引
-            const realIdx = history.indexOf(h);
-            return `<div class="dt-hist-item" data-idx="${realIdx}">
-              <div class="dt-hist-title">${esc(h.city)} · ${esc(h.spot)}</div>
-              <div class="dt-hist-meta">${esc(h.date)} · 和 ${esc(h.people.join("、"))} · ${esc(h.moodLabel || "")}</div>
-            </div>`;
-          }).join("");
+          // 卡片：信息区（单选） + 选中标记 + 操作区（仅 📖 详情）
+          histEl.innerHTML = filtered.map(h => `
+            <div class="dt-hist-item" data-key="${esc(self.keyOf(h))}">
+              <div class="dt-hist-info" role="radio" aria-checked="false" tabindex="0" aria-label="选择 ${esc(h.city || '未知城市')} · ${esc(h.date || '')} 这场约会">
+                <div class="dt-hist-title">${esc(h.city)} · ${esc(h.spot)}</div>
+                <div class="dt-hist-meta">${esc(h.date)} · 和 ${esc((h.people || []).join("、"))} · ${esc(h.moodLabel || "")}</div>
+              </div>
+              <div class="dt-hist-check" aria-hidden="true">○</div>
+              <div class="dt-hist-ops">
+                <button type="button" class="dt-hist-btn" data-act="detail" aria-label="查看这场约会的详情">📖 详情</button>
+              </div>
+            </div>`).join("");
         }
 
-        // 标签点击
+        // 标签点击：校验选中项是否仍在筛选结果内
         tagsEl.querySelectorAll(".dt-hist-tag").forEach(btn => {
           btn.onclick = () => {
             self._histFilter = btn.dataset.tag || null;
             renderHistList();
+            const nextFiltered = self._histFilter
+              ? history.filter(h => (h.people || []).includes(self._histFilter))
+              : history;
+            if (self._histSelectedId && !nextFiltered.some(h => self.keyOf(h) === self._histSelectedId)) {
+              self._histSelectedId = null;
+              syncSelection();
+              toast("已切换筛选，请重新选择约会");
+            }
           };
         });
 
-        // 历史条目点击
+        // 信息区单选（局部更新，不调 renderSetup / renderHistList）+ 详情（不改变选中）
         histEl.querySelectorAll(".dt-hist-item").forEach(el => {
-          el.onclick = () => {
-            const h = history[parseInt(el.dataset.idx)];
+          const key = el.dataset.key;
+          const info = el.querySelector(".dt-hist-info");
+          if (info) {
+            info.onclick = () => {
+              self._histSelectedId = (self._histSelectedId === key) ? null : key;
+              syncSelection();
+            };
+            info.onkeydown = (ev) => {
+              if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); info.click(); }
+            };
+          }
+          const detailBtn = el.querySelector(".dt-hist-btn[data-act='detail']");
+          if (detailBtn) detailBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            const h = history.find(x => self.keyOf(x) === key);
             if (h) self.showHistory(h);
           };
         });
+
+        syncSelection();
       };
 
       renderHistList();
+
+      // 唯一导出入口：未选中 disabled
+      if (expBtn) expBtn.onclick = () => {
+        const h = history.find(x => self.keyOf(x) === self._histSelectedId);
+        if (!h) { toast("请先选择一场约会"); return; }
+        self.openDateExport(h);
+      };
     }
     const resumeBanner = body.querySelector("#dtResumeBanner");
     if (resumeBanner) {
@@ -25592,11 +25709,12 @@ onBack() {
         <div class="dt-topbar-spot">${session.spot.emoji} ${esc(session.spot.name)} · 第 ${session.turn} 回合</div>
       </div>
     </div>
-    <div style="display:flex;gap:6px;margin-bottom:12px;">
-      <button class="th-btn ghost small" id="dtReset" style="flex:1;font-size:12px;">🔄 重置本回合</button>
-      <button class="th-btn ghost small" id="dtSave" style="flex:1;font-size:12px;">💾 存档</button>
-      <button class="th-btn ghost small" id="dtLoad" style="flex:1;font-size:12px;">📂 读档</button>
-      <button class="th-btn ghost small" id="dtMem" style="flex:1;font-size:12px;">📜 回忆</button>
+    <div class="dt-toolbar">
+      <button type="button" class="th-btn ghost small dt-tool-main" id="dtReset" aria-label="重置本回合">🔄 重置本回合</button>
+      <button type="button" class="th-btn ghost small dt-tool-main" id="dtSave" aria-label="存档">💾 存档</button>
+      <button type="button" class="th-btn ghost small dt-tool-main" id="dtLoad" aria-label="读档">📂 读档</button>
+      <button type="button" class="th-btn ghost small dt-tool-aux" id="dtMem" aria-label="回忆">📜 回忆</button>
+      <button type="button" class="th-btn ghost small dt-tool-aux dt-tool-back" id="dtBackTurn" aria-label="返回上一回合" disabled>↩️ 返回上一回合</button>
     </div>
     <div class="dt-story">${formatDialogue(session.story)}</div>
         <div id="dtOpts"></div>
@@ -25662,6 +25780,17 @@ if (resetBtn) resetBtn.onclick = () => {
   if (loadBtn) loadBtn.onclick = () => this.openDateSlots("load");
   const memBtn = body.querySelector("#dtMem");
   if (memBtn) memBtn.onclick = () => this.showDateMemory(session);
+  // ↩️ 返回上一回合：仅进行中且有回合记录时可用（结束态不渲染可用按钮）
+  const backBtn = body.querySelector("#dtBackTurn");
+  if (backBtn) {
+    const canBack = !!(session && !session.closed && (session.history || []).length > 0);
+    backBtn.disabled = !canBack;
+    backBtn.title = canBack ? "返回上一回合" : "开场回合，没有可返回的上一回合";
+    backBtn.onclick = () => {
+      if (!canBack) return toast("开场回合，没有可返回的上一回合");
+      window.rollbackDateTurn();
+    };
+  }
 },
 
   renderResult(body, session) {
@@ -25701,6 +25830,7 @@ if (resetBtn) resetBtn.onclick = () => {
       this.selSpot = null;
       this.selPeople = [];
       this._histFilter = null;
+      this._histSelectedId = null;
       this._view = "setup";
       this.render(body);
     };
@@ -25709,6 +25839,7 @@ if (resetBtn) resetBtn.onclick = () => {
       this.selSpot = null;
       this.selPeople = [];
       this._histFilter = null;
+      this._histSelectedId = null;
       this._view = "setup";
       this.render(body);
     };
@@ -25740,7 +25871,7 @@ if (resetBtn) resetBtn.onclick = () => {
         <h2 style="margin:0;font-size:17px;">${esc(h.city)} · ${esc(h.spot)}</h2>
         <button class="btn ghost" id="dtHistClose" style="width:auto;padding:4px 14px;font-size:12px;">关闭</button>
       </div>
-      <div style="font-size:11px;color:var(--muted);margin-bottom:16px;">${esc(h.date)} · 和 ${esc(h.people.join("、"))} · ${esc(h.moodLabel || "")}</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:16px;">${esc(h.date)} · 和 ${esc((h.people||[]).join("、"))} · ${esc(h.moodLabel || "")}</div>
       ${bodyHtml}
       <button class="btn ghost" id="dtHistClose2" style="width:100%;margin-top:8px;">关闭</button>
     </div>`;
@@ -25783,7 +25914,7 @@ async openDateSlots(mode) {
       if (!slots[idx]) return toast("该档位为空");
       if (!confirm("读档会把约会回退到存档时刻，确认？")) return;
       store.set("sv_date_session", slots[idx].data);
-      toast("已读取档位 " + (idx+1)); div.remove();
+      toast("已读取档位 " + (idx+1) + "（好感度不会随读档回退）"); div.remove();
       self._view = "date";
       self.renderDate(document.getElementById("appBody"), slots[idx].data);
     }
@@ -25812,6 +25943,328 @@ showDateMemory(session) {
   div.querySelector("#dtMemClose").onclick = () => div.remove();
   div.querySelector("#dtMemClose2").onclick = () => div.remove();
 },
+
+  // ===== 导出辅助：稳定选中键 / 文件名清洗 =====
+  keyOf(h) {
+    return String(h.id ?? ("legacy:" + h.ts + "|" + h.date + "|" + h.city));
+  },
+  safeCity(h) {
+    let s = String(h.city || "")
+      .replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, "")   // 去掉开头的 emoji / 空格
+      .replace(/[\\/:*?"<>|]/g, "")                 // 去掉文件名非法字符
+      .replace(/\s+/g, "");
+    s = s.slice(0, 20);
+    return s || "未知城市";
+  },
+  safeDate(h) {
+    const fallback = () => {
+      const t = Number(h.ts) || Date.now();
+      try { return new Date(t).toISOString().slice(0, 10); }
+      catch (_) { return new Date().toISOString().slice(0, 10); }
+    };
+    let d = String(h.date || "");
+    if (!d) return fallback();
+    d = d.replace(/年/g, "-").replace(/月/g, "-").replace(/日/g, "")
+         .replace(/[^\d-]/g, "").replace(/-+$/g, "");
+    return d || fallback();
+  },
+
+  // ===== 导出文本（纯文本路径：禁用 esc / formatDialogue / innerHTML）=====
+  buildDateExportText(h) {
+    const IND = "   ";
+    const BOX_T = "╭" + "─".repeat(36) + "╮";
+    const BOX_B = "╰" + "─".repeat(36) + "╯";
+    const TURN = "─ ".repeat(19).trimEnd();
+    const DOT = "· ".repeat(19).trimEnd();
+    const lines = [];
+    const clean = s => String(s || "")
+      .replace(/＊/g, "*")
+      .replace(/\*\*/g, "")
+      .replace(/\*/g, "")
+      .replace(/\r/g, "")
+      .trim();
+    const pushStory = raw => {
+      clean(raw).split("\n").forEach(line => lines.push(line.trim() ? IND + line.trim() : ""));
+    };
+    const segs = (Array.isArray(h.fullHistory) && h.fullHistory.length)
+      ? h.fullHistory
+      : [{ story: h.finalStory || "（这段约会没有留下剧情）", choice: null, legacy: true }];
+    const now = new Date();
+
+    // 1. 圆角封面
+    lines.push(BOX_T);
+    lines.push(IND + "🍜  约 会 回 忆 录");
+    lines.push(IND + "   A Little Date to Remember");
+    lines.push(IND + "   蜘蛛侠世界模拟器 · 约饭手记");
+    lines.push(BOX_B);
+    lines.push("");
+
+    // 2. 约会小档案（固定 7 行） + 3. 旧存档条件性第 8 行
+    lines.push(IND + "✧ 约会小档案 ✧");
+    lines.push(IND + "【城市】" + (h.city || "未知城市"));
+    lines.push(IND + "【地点】" + (h.spot || "未知地点"));
+    lines.push(IND + "【日期】" + (h.date || "（未知日期）"));
+    lines.push(IND + "【同行人】" + ((h.people || []).join("、") || "（未记录）"));
+    lines.push(IND + "【氛围】" + (h.moodLabel || "（未记录）"));
+    lines.push(IND + "【回合数】共 " + segs.length + " 幕");
+    lines.push(IND + "【导出时间】" + now.toLocaleString());
+    if (segs.length === 1 && segs[0].legacy) lines.push(IND + "【记录完整度】旧版存档 · 仅结局");
+    lines.push("");
+
+    // 4. 合规声明（写进文件头）
+    lines.push(BOX_T);
+    lines.push(IND + "⚠️ 本文件仅供导出者个人收藏回顾");
+    lines.push(IND + "⚠️ 请勿用于二次创作、公开发布或传播");
+    lines.push(BOX_B);
+    lines.push("");
+
+    // 5. 章节头
+    lines.push(IND + "✦ ── 相处的过程 ── ✦");
+    lines.push("");
+
+    // 6. 逐幕（末段强制按结局渲染）
+    segs.forEach((seg, i) => {
+      const isEnd = i === segs.length - 1;
+      lines.push(TURN);
+      lines.push(IND + (seg.legacy
+        ? "✦ ── 那一次 ── ✦"
+        : (isEnd ? "✦ ── 尾声 · 结局 ── ✦" : "✦ ── 第 " + (i + 1) + " 回合 ── ✦")));
+      lines.push("");
+      if (seg.legacy) { lines.push(IND + "（旧版记录 · 仅保存了结局）"); lines.push(""); }
+      pushStory(seg.story);
+      lines.push("");
+      if (seg.choice) { lines.push(IND + "♡ 你选择了：" + clean(seg.choice)); lines.push(""); }
+    });
+
+    // 7. 呼吸线 + 落款
+    lines.push(DOT);
+    lines.push(IND + "🌤 这一次约会，就这样落下了帷幕。");
+    lines.push(IND + "🌤 这次约会：" + (h.moodLabel || "未记录"));
+    lines.push(IND + "—— 记于 " + (h.date || "某一天"));
+    lines.push("");
+
+    // 8. 收尾
+    lines.push(IND + "♡ 回忆到此，下次再见 ♡");
+
+    return {
+      content: lines.join("\n"),
+      filename: "约会回忆录_" + this.safeCity(h) + "_" + this.safeDate(h) + ".txt"
+    };
+  },
+
+  // ===== 导出预览面板（单入口 / 合规承诺前置 / 面板内状态区）=====
+  openDateExport(h) {
+    // 承诺式 confirm 前置到打开预览之前；取消不构建内容、不打开面板
+    const vow = confirm(
+      "📥 导出约会回忆前，请你确认以下承诺：\n\n" +
+      "你导出的全部内容（约会剧情、每一回合的选择、时间地点与同行人）\n" +
+      "【仅供个人收藏回顾】。\n\n" +
+      "⚠️ 不得用于创作同人文、小说，\n" +
+      "⚠️ 不得在任何平台公开发布、转载或传播。\n\n" +
+      "点「确定」= 我承诺仅作个人收藏。\n" +
+      "点「取消」= 放弃导出。"
+    );
+    if (!vow) { toast("已取消导出"); return; }
+
+    const { content, filename } = this.buildDateExportText(h);   // 一次性产出并缓存
+    const prevFocus = document.activeElement;
+    const mk = (tag, cls, txt) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      if (txt !== undefined) el.textContent = txt;
+      return el;
+    };
+    const mkBtn = (txt, label, cls) => {
+      const b = mk("button", cls, txt);
+      b.type = "button";
+      b.setAttribute("aria-label", label);
+      return b;
+    };
+
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:absolute;inset:0;background:var(--bg);z-index:700;padding:20px;overflow-y:auto;color:var(--text);-webkit-overflow-scrolling:touch;";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "dtExpTitle");
+    overlay.setAttribute("tabindex", "-1");
+
+    const shell = mk("div", "dt-exp-shell");
+
+    // sticky 头部
+    const head = mk("div", "dt-exp-head");
+    const title = mk("h2", "", "📥 导出预览 · 约会回忆录");
+    title.id = "dtExpTitle";
+    const closeBtn = mkBtn("✕ 关闭", "关闭导出预览", "btn ghost");
+    head.appendChild(title); head.appendChild(closeBtn);
+    shell.appendChild(head);
+
+    // 摘要
+    shell.appendChild(mk("div", "dt-exp-meta",
+      "《" + filename + "》 · " + (h.city || "未知城市") + " · " +
+      (h.date || "（未知日期）") + " · 和 " + ((h.people || []).join("、") || "（未记录）")));
+
+    // 标签页
+    const tabs = mk("div", "dt-exp-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "导出预览视图");
+    const tabPretty = mkBtn("✨ 美化版", "切换到美化版预览", "dt-exp-tab on");
+    const tabRaw = mkBtn("📄 纯文本", "切换到纯文本预览", "dt-exp-tab");
+    [tabPretty, tabRaw].forEach(t => t.setAttribute("role", "tab"));
+    tabPretty.id = "dtExpTabPretty"; tabRaw.id = "dtExpTabRaw";
+    tabPretty.setAttribute("aria-controls", "dtExpPretty");
+    tabRaw.setAttribute("aria-controls", "dtExpRaw");
+    tabPretty.setAttribute("aria-selected", "true");
+    tabRaw.setAttribute("aria-selected", "false");
+    tabPretty.tabIndex = 0; tabRaw.tabIndex = -1;
+    tabs.appendChild(tabPretty); tabs.appendChild(tabRaw);
+    shell.appendChild(tabs);
+
+    // 美化版（全部 textContent，绝不注入 HTML）
+    const pretty = mk("div", "dt-exp-paper");
+    pretty.id = "dtExpPretty";
+    pretty.setAttribute("role", "tabpanel");
+    pretty.setAttribute("aria-labelledby", "dtExpTabPretty");
+    const cover = mk("div", "dt-exp-cover");
+    cover.appendChild(mk("div", "dt-exp-cover-kicker", "A LITTLE DATE TO REMEMBER"));
+    cover.appendChild(mk("div", "dt-exp-cover-title", "约会回忆录"));
+    cover.appendChild(mk("div", "dt-exp-cover-sub", "蜘蛛侠世界模拟器 · 约饭手记"));
+    pretty.appendChild(cover);
+    pretty.appendChild(mk("div", "dt-exp-rule", "· · · · · · · · · · · · · · · · · · ·"));
+    const dossier = mk("div", "dt-exp-meta",
+      "【城市】" + (h.city || "未知城市") + "\n" +
+      "【地点】" + (h.spot || "未知地点") + "\n" +
+      "【日期】" + (h.date || "（未知日期）") + "\n" +
+      "【同行人】" + ((h.people || []).join("、") || "（未记录）") + "\n" +
+      "【氛围】" + (h.moodLabel || "（未记录）"));
+    dossier.style.whiteSpace = "pre-line";
+    pretty.appendChild(dossier);
+
+    const segs = (Array.isArray(h.fullHistory) && h.fullHistory.length)
+      ? h.fullHistory
+      : [{ story: h.finalStory || "（这段约会没有留下剧情）", choice: null, legacy: true }];
+    const clean = s => String(s || "")
+      .replace(/＊/g, "*").replace(/\*\*/g, "").replace(/\*/g, "").replace(/\r/g, "").trim();
+    segs.forEach((seg, i) => {
+      const isEnd = i === segs.length - 1;
+      pretty.appendChild(mk("div", "dt-exp-chapter",
+        seg.legacy ? "那一次" : (isEnd ? "尾声 · 结局" : "第 " + (i + 1) + " 回合")));
+      pretty.appendChild(mk("div", "dt-exp-turn", isEnd ? "结局" : "第 " + (i + 1) + " 回合"));
+      pretty.appendChild(mk("p", "dt-exp-story", clean(seg.story)));
+      if (isEnd) pretty.appendChild(mk("span", "dt-exp-ending", "🏁 结局"));
+      if (seg.choice) pretty.appendChild(mk("div", "dt-exp-choice", "你选择了：" + clean(seg.choice)));
+    });
+    pretty.appendChild(mk("div", "dt-exp-sign", "—— 记于 " + (h.date || "某一天")));
+    pretty.appendChild(mk("div", "dt-exp-foot", "♡ 回忆到此，下次再见 ♡ · 仅供个人收藏，请勿二次创作或传播"));
+    shell.appendChild(pretty);
+
+    // 纯文本预览（不含 BOM）
+    const raw = mk("pre", "dt-exp-raw", content);
+    raw.id = "dtExpRaw";
+    raw.setAttribute("role", "tabpanel");
+    raw.setAttribute("aria-labelledby", "dtExpTabRaw");
+    raw.hidden = true;
+    shell.appendChild(raw);
+
+    // 状态区在 sticky 操作条内、按钮上方（面板内反馈，不用会被遮住的 toast）
+    const status = mk("div", "dt-exp-status", "选择「美化版」预览，或切到「纯文本」长按复制；下载将写入 UTF-8 BOM。");
+    status.id = "dtExpStatus";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    const actions = mk("div", "dt-exp-actions");
+    actions.appendChild(status);
+    const cancelBtn = mkBtn("取消", "取消导出并关闭预览", "btn dt-exp-btn dt-exp-btn-ghost");
+    const downloadBtn = mkBtn("📥 下载 TXT", "下载 TXT 文件", "btn");
+    actions.appendChild(cancelBtn); actions.appendChild(downloadBtn);
+    shell.appendChild(actions);
+
+    overlay.appendChild(shell);
+
+    // 面板生命周期内只创建一次 objectURL，关闭时 revoke
+    const blob = new Blob(["\uFEFF" + content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+
+    const switchTab = (which) => {
+      const onPretty = which === "pretty";
+      pretty.hidden = !onPretty;
+      raw.hidden = onPretty;
+      tabPretty.classList.toggle("on", onPretty);
+      tabRaw.classList.toggle("on", !onPretty);
+      tabPretty.setAttribute("aria-selected", onPretty ? "true" : "false");
+      tabRaw.setAttribute("aria-selected", onPretty ? "false" : "true");
+      tabPretty.tabIndex = onPretty ? 0 : -1;
+      tabRaw.tabIndex = onPretty ? -1 : 0;
+    };
+    tabPretty.onclick = () => switchTab("pretty");
+    tabRaw.onclick = () => switchTab("raw");
+
+    const focusables = () => Array.prototype.slice.call(
+      overlay.querySelectorAll('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])')
+    ).filter(el => !el.closest("[hidden]") && el.offsetParent !== null);
+
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKey);
+      try { URL.revokeObjectURL(url); } catch (_) {}
+      overlay.remove();
+      if (prevFocus && prevFocus.isConnected) prevFocus.focus();
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      if (e.key === "Tab") {
+        const f = focusables();
+        if (!f.length) { e.preventDefault(); overlay.focus(); return; }
+        const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === overlay)) {
+          e.preventDefault(); last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault(); first.focus();
+        }
+      }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const cur = document.activeElement;
+        if (cur === tabPretty || cur === tabRaw) {
+          e.preventDefault();
+          const target = e.key === "ArrowRight"
+            ? (cur === tabPretty ? tabRaw : tabPretty)
+            : (cur === tabRaw ? tabPretty : tabRaw);
+          switchTab(target === tabPretty ? "pretty" : "raw");
+          target.focus();
+        }
+      }
+    };
+
+    closeBtn.onclick = close;
+    cancelBtn.onclick = close;
+    overlay.onclick = (e) => { if (e.target === overlay) close(); };
+
+    let _expBusy = false;
+    downloadBtn.onclick = () => {
+      if (_expBusy) return;
+      _expBusy = true;
+      downloadBtn.disabled = true;
+      setTimeout(() => { _expBusy = false; downloadBtn.disabled = false; }, 500);
+      try {
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        status.textContent = "✅ 已导出《" + filename + "》（仅供个人收藏）";
+      } catch (err) {
+        status.textContent = "❌ 导出失败：" + (err.message || "未知错误") + "，可长按下方文本复制保存";
+        switchTab("raw");
+        _expBusy = false;
+        downloadBtn.disabled = false;
+      }
+    };
+
+    document.addEventListener("keydown", onKey);
+    document.querySelector(".device").appendChild(overlay);
+    overlay.focus();
+  },
 
   _split(res) {
   let text = String(res || "")
@@ -25955,6 +26408,7 @@ ${ctx.choice}
 // 🍜 约饭 · 重跑当前回合（同一选择换一段剧情，不加回合、不动选项之外的进度）
 // ============================================================
 window.rerollDateTurn = async (choice) => {
+  if (window._dateBusy) return toast("正在处理上一回合，请稍候");
   const session = store.get("sv_date_session", null);
   if (!session || session.closed) return;
   if (!session.history || !session.history.length) return;
@@ -25962,6 +26416,7 @@ window.rerollDateTurn = async (choice) => {
   const body = document.getElementById("appBody");
   body.innerHTML = `<div class="loader"><div class="spin"></div>换一段相处...</div>`;
 
+  window._dateBusy = true;
   try {
     // 本回合的"上文"= 倒数第二段剧情（也就是进入本回合前看到的那段）
     const prevStory = session.history[session.history.length - 1].story;
@@ -25985,6 +26440,111 @@ window.rerollDateTurn = async (choice) => {
     // 失败回退到原来的渲染，避免卡在 loader
     apps.Dating.renderDate(body, store.get("sv_date_session", session));
     toast("重置失败：" + e.message);
+  } finally {
+    window._dateBusy = false;
+  }
+};
+
+// ============================================================
+// 🍜 约饭 · 好感变动反向撤销（共用：续写失败 catch / 回退上一回合）
+// ============================================================
+window.applyAffDeltasReverse = (aff, session) => {
+  if (!session || !aff || typeof aff !== "object") return;
+  const entries = Object.entries(aff).filter(([, rec]) =>
+    rec && typeof rec === "object" && Number.isFinite(Number(rec.applied))
+  );
+  if (!entries.length) return;
+  session.summary = session.summary || {};
+  const list = store.getContacts();          // 只取一次
+  let peterAfter = null;
+  entries.forEach(([name, rec]) => {
+    const c = list.find(x => x.name === name);
+    if (!c) return;
+    const cap = getAffinityCapOf(name);
+    const before = Number(rec.before);
+    const after = Number(rec.after);
+    const applied = Number(rec.applied) || 0;
+    const cur = Number(c.affinity) || 0;
+    // 精确还原 / 增量反向（读档等外部改动后保留外部变化）
+    const target = (Number.isFinite(after) && Number.isFinite(before) && cur === after)
+      ? before
+      : cur - applied;
+    c.affinity = Math.max(0, Math.min(cap, target));
+    session.summary[name] = (session.summary[name] || 0) - applied;   // 允许为负，不 clamp
+    if (name === "彼得·帕克") peterAfter = c.affinity;
+  });
+  store.setContacts(list);                   // 一次写回
+  if (peterAfter !== null) {                // 顺序：contacts → state，且值必须相等
+    const st = store.getState();
+    st.affinity = peterAfter;
+    store.setState(st);
+  }
+};
+
+// ============================================================
+// 🍜 约饭 · 返回上一回合（原子、同步、零 AI 调用）
+// ============================================================
+window.rollbackDateTurn = () => {
+  if (window._dateBusy) return toast("正在处理上一回合，请稍候");
+  const session = store.get("sv_date_session", null);
+  if (!session) return toast("当前没有进行中的约会");
+  if (session.closed) return toast("约会已结束，无法返回上一回合");
+  if (!(session.history || []).length) return toast("开场回合，没有可返回的上一回合");
+
+  const e = session.history[session.history.length - 1];
+  if (!e) return toast("没有可回退的回合记录");
+  // 严禁用真值判断：旧存档可能根本没有这两个键
+  const hasOpts = Object.prototype.hasOwnProperty.call(e, "options");
+  const hasAff = Object.prototype.hasOwnProperty.call(e, "affDeltas")
+    && e.affDeltas && typeof e.affDeltas === "object";
+
+  if (!hasAff) {
+    const ok = confirm(
+      "⚠️ 这段是旧版存档，未记录当时的好感变动。\n\n" +
+      "继续返回后，剧情会回退，但好感度不会还原。\n" +
+      "点「确定」= 仍要返回（好感度保持不变）\n" +
+      "点「取消」= 留在当前回合"
+    );
+    if (!ok) return;   // 取消：无任何改动
+  }
+
+  const body = document.getElementById("appBody");
+  window._dateBusy = true;
+  try {
+    // ① 好感回滚（仅 hasAff）
+    if (hasAff) window.applyAffDeltasReverse(e.affDeltas, session);
+
+    // ② 回退回合状态
+    session.history.pop();
+    session.story = e.story;
+    session.options = hasOpts ? e.options : "";
+    session.turn = Math.max(1, session.turn - 1);
+    session.closed = false;
+    delete session.mood;
+
+    // ③ 落盘 + 重绘
+    store.set("sv_date_session", session);
+    apps.Dating._view = "date";
+    apps.Dating.renderDate(body, session);
+
+    // ④ 回读校验（store.set 会吞掉配额异常）
+    const saved = store.get("sv_date_session", null);
+    if (!saved || (saved.history || []).length !== (session.history || []).length || saved.turn !== session.turn) {
+      return toast("本地空间不足，回退未保存");
+    }
+
+    // ⑤ 成功提示（按降级分支）
+    let msg;
+    if (hasOpts && hasAff) msg = "↩️ 已回到第 " + session.turn + " 回合";
+    else if (!hasOpts && hasAff) msg = "↩️ 已回到第 " + session.turn + " 回合（旧记录缺少选项，已显示默认选项）";
+    else if (hasOpts && !hasAff) msg = "↩️ 已回到第 " + session.turn + " 回合，好感度保持不变";
+    else msg = "↩️ 已回到第 " + session.turn + " 回合（旧记录：默认选项 · 好感度不变）";
+    toast(msg);
+  } catch (err) {
+    toast("回退失败：" + (err.message || "未知错误"));
+    apps.Dating.renderDate(body, store.get("sv_date_session", session));
+  } finally {
+    window._dateBusy = false;
   }
 };
 
@@ -25992,6 +26552,7 @@ window.rerollDateTurn = async (choice) => {
 // 🍜 约饭 · 续写一回合
 // ============================================================
 window.resolveDateOption = async (choice) => {
+  if (window._dateBusy) return toast("正在处理上一回合，请稍候");
   if (!choice || !choice.trim()) return toast("请输入内容");
   const session = store.get("sv_date_session", null);
   if (!session || session.closed) return;
@@ -25999,9 +26560,18 @@ window.resolveDateOption = async (choice) => {
   const body = document.getElementById("appBody");
   body.innerHTML = `<div class="loader"><div class="spin"></div>相处中...</div>`;
 
+  window._dateBusy = true;
+  let appliedMap = {};          // 提升到外层 try 作用域，供 catch 反向撤销
   try {
     session.history = session.history || [];
-    session.history.push({ story: session.story, choice });
+    // ★ options 必须在 await callAI 之前同步捕获（_split 之后会覆盖 session.options）
+    const turnEntry = {
+      story: session.story,
+      choice,
+      options: (session.options || ""),
+      affDeltas: {}
+    };
+    session.history.push(turnEntry);
 
     const sys = apps.Dating._buildPrompt("continue", {
       city: session.city, spot: session.spot, people: session.people,
@@ -26010,26 +26580,45 @@ window.resolveDateOption = async (choice) => {
     const res = await callAI([{ role: "user", content: "续写约会" }], sys);
 
         // 解析好感度变动（约饭专属：上限 +5，下限 -10）
+    // ★ 修复：只取一次 contacts、只写回一次，避免多人好感互相覆盖
     const affM = [...res.matchAll(/【好感度变动[:：]\s*([^=】]+)=\s*([+-]?\d+)】/g)];
-    affM.forEach(m => {
-      const rawName = m[1].trim();
-      let delta = Math.max(-10, Math.min(5, parseInt(m[2]) || 0));
-      if (!delta) return;
-      // 匹配到同行人
-      const name = session.people.find(p =>
-        p === rawName || p.includes(rawName) || rawName.includes(p)
-      );
-      if (!name) return;
-      const list = store.getContacts();
-      const c = list.find(x => x.name === name);
-      if (!c) return;
-     const cap = getAffinityCapOf(name);
-      const before = c.affinity || 0;
-      c.affinity = Math.max(0, Math.min(cap, before + delta));
+    const list = store.getContacts();
+    try {
+      affM.forEach(m => {
+        const rawName = m[1].trim();
+        let delta = Math.max(-10, Math.min(5, parseInt(m[2]) || 0));
+        if (!delta) return;
+        // 匹配到同行人
+        const name = session.people.find(p =>
+          p === rawName || p.includes(rawName) || rawName.includes(p)
+        );
+        if (!name) return;
+        const c = list.find(x => x.name === name);
+        if (!c) return;
+        const cap = getAffinityCapOf(name);
+        const before = c.affinity || 0;
+        c.affinity = Math.max(0, Math.min(cap, before + delta));
+        const applied = c.affinity - before;
+        if (!applied) return;
+        const prev = appliedMap[name];
+        appliedMap[name] = {
+          before: prev ? prev.before : before,
+          after: c.affinity,
+          applied: (prev ? prev.applied : 0) + applied
+        };
+        session.summary[name] = (session.summary[name] || 0) + applied;
+      });
+    } finally {
+      // 一次写回；顺序必须是 contacts → state，且 state.affinity 与 c.affinity 相等
       store.setContacts(list);
-      if (name === "彼得·帕克") { const st = store.getState(); st.affinity = c.affinity; store.setState(st); }
-      session.summary[name] = (session.summary[name] || 0) + (c.affinity - before);
-    });
+      const peterRec = appliedMap["彼得·帕克"];
+      if (peterRec) {
+        const st = store.getState();
+        st.affinity = peterRec.after;
+        store.setState(st);
+      }
+      turnEntry.affDeltas = appliedMap;
+    }
 
     const ended = /【约会结束】/.test(res);
     let mood = null;
@@ -26052,8 +26641,9 @@ window.resolveDateOption = async (choice) => {
 
       // 存历史（含完整过程）
 const hist = store.get("sv_date_history", []);
+// ★ 清洗成 {story, choice}：严禁把 options / affDeltas 渗进 sv_date_history
 const fullHistory = [
-  ...(session.history || []),      // 每轮：{ story, choice }
+  ...(session.history || []).map(s => ({ story: s.story, choice: s.choice })),
   { story, choice: null }          // 最后一段结局剧情
 ];
 hist.unshift({
@@ -26081,7 +26671,13 @@ setTimeout(() => {
       apps.Dating.renderDate(body, session);
     }
   } catch (e) {
-    body.innerHTML = `<div style="padding:16px"><div class="card">失败：${esc(e.message)}</div></div>`;
+    // 反向撤销已落盘好感 → 重绘进行中页面（替换原来的静态错误卡）
+    window.applyAffDeltasReverse(appliedMap, session);
+    apps.Dating._view = "date";
+    apps.Dating.renderDate(body, store.get("sv_date_session", session));
+    toast("续写失败：" + (e.message || "未知错误"));
+  } finally {
+    window._dateBusy = false;
   }
 };
 // ============================================================
@@ -27088,11 +27684,11 @@ window.showMemory=()=>{
   }
   document.querySelector(".device").appendChild(div);
 
- // ===== 📥 导出回忆为 TXT（移动端 Web Share API + 安全降级双重保障） =====
+  // ===== 📥 导出回忆为 TXT =====
   const exportBtn = div.querySelector("#exportMemoryBtn");
   if (exportBtn) {
-    exportBtn.onclick = async () => {
-      // 1. 承诺确认
+    exportBtn.onclick = () => {
+      // 1. 承诺确认（两次，务必让玩家知情）
       const vow = confirm(
         "📥 导出回忆前，请你确认以下承诺：\n\n" +
         "你导出的全部内容（剧情、阶段、锚点、你的行动选择）\n" +
@@ -27103,10 +27699,6 @@ window.showMemory=()=>{
         "点「取消」= 放弃导出。"
       );
       if (!vow) { toast("已取消导出"); return; }
-
-      exportBtn.disabled = true;
-      const originalBtnText = exportBtn.textContent;
-      exportBtn.textContent = "⏳ 正在生成...";
 
       try {
         // 2. 组装 TXT 内容
@@ -27128,12 +27720,14 @@ window.showMemory=()=>{
         lines.push("【当前阶段】" + (curPhase ? curPhase.name : "未知"));
         lines.push("");
 
+        // ★ 承诺声明写进文件开头
         lines.push("────────────────────────────────────────");
         lines.push("⚠️ 本文件仅供导出者个人收藏回顾。");
         lines.push("⚠️ 不得用于同人文 / 小说创作，不得公开发布或传播。");
         lines.push("────────────────────────────────────────");
         lines.push("");
 
+        // ★ 已完成的阶段锚点一览
         lines.push("══════════ 📌 已推进的阶段锚点 ══════════");
         lines.push("");
         const doneMap = st.doneBeats || {};
@@ -27146,17 +27740,23 @@ window.showMemory=()=>{
           lines.push("");
         });
 
+        // ★ 逐段剧情 + 玩家选择
         lines.push("══════════ 📖 剧情回忆（共 " + history.length + " 段）══════════");
         lines.push("");
         history.forEach((h, i) => {
+          // 该段所属阶段（history 里存了 _anchor）
           let phaseName = "";
           if (typeof h._anchor === "number" && WORLD.timeline[h._anchor]) {
             phaseName = "（" + WORLD.timeline[h._anchor].name + "）";
           }
           lines.push("──────── 第 " + (i + 1) + " 段 " + phaseName + " ────────");
           lines.push("");
+          // 去掉剧情里的标记符号，保留纯文本
           const cleanStory = String(h.story || "")
-            .replace(/\*\*/g, "").replace(/＊/g, "").replace(/\*/g, "").trim();
+            .replace(/\*\*/g, "")
+            .replace(/＊/g, "")
+            .replace(/\*/g, "")
+            .trim();
           lines.push(cleanStory);
           lines.push("");
           lines.push("➤ 你的选择：" + (h.choice || "（无）"));
@@ -27167,6 +27767,7 @@ window.showMemory=()=>{
           }
         });
 
+        // ★ 当前正在进行的那一段（还没选择）
         if (st.currentStory) {
           lines.push("──────── 当前段（进行中）────────");
           lines.push("");
@@ -27180,81 +27781,22 @@ window.showMemory=()=>{
         lines.push("—— 回忆到此结束 · 仅供个人收藏 ——");
 
         const content = lines.join("\n");
+
+        // 3. 下载
+        const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
         const dateStr = now.getFullYear() + "-" + (now.getMonth() + 1) + "-" + now.getDate();
-        const fileName = "蜘蛛侠世界线回忆_" + (profile.name || "存档") + "_" + dateStr + ".txt";
+        a.href = url;
+        a.download = "蜘蛛侠世界线回忆_" + (profile.name || "存档") + "_" + dateStr + ".txt";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
 
-        // ============================================================
-        // 🚀 多种安全导出策略分流
-        // ============================================================
-        let exportSuccess = false;
-
-        // 策略 1：移动端优先使用 Web Share API (隔空投送 / 保存到系统文件 / 微信分享)
-        if (navigator.share && navigator.canShare) {
-          try {
-            const file = new File([content], fileName, { type: "text/plain;charset=utf-8" });
-            if (navigator.canShare({ files: [file] })) {
-              await navigator.share({
-                title: "蜘蛛侠世界线回忆",
-                text: "我的蜘蛛侠世界线回忆存档",
-                files: [file]
-              });
-              exportSuccess = true;
-              toast("✅ 已调起系统分享 / 保存");
-            }
-          } catch (shareErr) {
-            // 用户主动取消分享 (AbortError) 时不抛出异常，不再执行降级下载
-            if (shareErr.name === "AbortError") {
-              toast("已取消分享");
-              return;
-            }
-            console.warn("[WebShare 失败，尝试降级普通下载]", shareErr);
-          }
-        }
-
-        // 策略 2：普通下载降级（带防跳出当前窗口保护）
-        if (!exportSuccess) {
-          try {
-            const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = fileName;
-            // ★ 关键防崩：指定 _blank 且不挂载到视口影响当前导航
-            a.target = "_blank";
-            a.rel = "noopener noreferrer";
-            a.style.display = "none";
-            document.body.appendChild(a);
-
-            // 触发安全点击
-            a.click();
-
-            setTimeout(() => {
-              document.body.removeChild(a);
-              // 延时 60 秒后才销毁 URL，给移动端系统足够的回调时间
-              setTimeout(() => URL.revokeObjectURL(url), 60000);
-            }, 500);
-
-            toast("✅ 回忆文件已开始下载");
-            exportSuccess = true;
-          } catch (dlErr) {
-            console.warn("[降级下载失败]", dlErr);
-          }
-        }
-
-        // 策略 3：若前两步在特定受限环境下仍失败，提供剪贴板复制保底
-        if (!exportSuccess) {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(content);
-            toast("⚠️ 环境限制下载，已将全文复制到剪贴板！");
-          } else {
-            throw new Error("当前环境禁用了文件下载，请截屏保存或更换主流浏览器");
-          }
-        }
+        toast("✅ 回忆已导出（仅供个人收藏）");
       } catch (e) {
         toast("导出失败：" + (e.message || "未知错误"));
-      } finally {
-        exportBtn.disabled = false;
-        exportBtn.textContent = originalBtnText;
       }
     };
   }
