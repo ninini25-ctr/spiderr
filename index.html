@@ -1088,6 +1088,22 @@ body.theme-light .diary-detail [style*="background:var(--panel-2)"][style*="colo
 .th-quest-meta { font-size: 11px; color: var(--muted); margin-bottom: 8px; }
 .th-quest-meta .dot { margin: 0 6px; opacity: 0.5; }
 .th-quest-bg { font-size: 11px; color: var(--muted); font-style: italic; line-height: 1.5; }
+.th-rules-detail { margin-top:8px; font-size:11px; color:var(--muted); }
+.th-rules-detail summary { cursor:pointer; color:var(--accent-2); font-weight:600; }
+.th-rules-detail > div { margin-top:6px; padding:8px 10px; border-radius:10px; background:var(--panel-2); border:1px solid var(--line); line-height:1.6; white-space:pre-wrap; }
+.th-derive-source { margin-bottom:14px; padding:11px 13px; border-radius:12px; border:1px solid color-mix(in srgb, var(--accent-2) 30%, var(--line)); background:color-mix(in srgb, var(--accent-2) 8%, var(--panel-2)); font-size:11px; color:var(--muted); line-height:1.6; }
+.th-derive-source b { color:var(--text); }
+.th-time-card { margin-bottom:14px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--panel-2); }
+.th-time-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }
+.th-time-label { font-size:12px; color:var(--text); font-weight:600; }
+.th-time-label small { font-size:11px; color:var(--muted); font-weight:400; }
+.th-time-preview { font-size:11px; font-weight:700; color:var(--accent-2); background:color-mix(in srgb, var(--accent-2) 12%, transparent); border:1px solid color-mix(in srgb, var(--accent-2) 28%, var(--line)); border-radius:999px; padding:3px 9px; white-space:nowrap; }
+.th-time-row { display:flex; gap:8px; }
+.th-time-field { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.th-time-field > span { font-size:10px; color:var(--muted); letter-spacing:.04em; }
+.th-time-field input, .th-time-field select { width:100%; box-sizing:border-box; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 10px; color:var(--text); font-size:13px; outline:none; font-family:inherit; }
+.th-time-field input:focus, .th-time-field select:focus { border-color:var(--accent-2); }
+.th-time-year { flex:1.35; }
 
 .th-quest-actions { display: flex; gap: 8px; margin-bottom: 16px; }
 .th-quest-actions .th-btn { flex: 1; }
@@ -8675,7 +8691,8 @@ window.advanceTheater = async (id, choice) => {
 
   try {
     const sNow = store.getState();
-    const date = `${sNow.gameYear}年${sNow.gameMonth}月${sNow.gameDay}日`;
+    // ★ 优先使用剧场创建时自定义的时间节点，旧剧场回退游戏内日期
+    const date = q.date || formatTheaterDate({ year: sNow.gameYear, month: sNow.gameMonth, day: sNow.gameDay });
 // ============================================================
     // 🌌 跨宇宙剧场 vs 普通剧场 · 分支
     // ============================================================
@@ -8792,12 +8809,20 @@ ${theaterWordRule(wr)}
 `;
       }
 
+      const adaptBlock = q.worldAdapt === "spiderverse"
+        ? "\n" + buildTheaterWorldAdaptPrompt(q.charName, {
+            external: q.sourceKind === "external",
+            date,
+            identity: q.identity,
+            tone: q.tone
+          }) + "\n"
+        : "";
       sysPrompt = `你是一个剧情 DM，正在续写一个**独立小剧场**（与 MCU 主线无关）。
-${buildBlacklistBanText([])}
+${adaptBlock}${buildBlacklistBanText([])}
 
 【背景设定】
 ${q.background}
-
+${q.writingRules ? `\n【本剧场写作要求 · 须全程遵守】\n${q.writingRules}\n` : ""}
 【玩家身份】${q.identity}
 【氛围倾向】${q.tone}
 【当前游戏内日期】${date}
@@ -8812,8 +8837,8 @@ ${theaterWordRule(wr)}
 
 【核心要求 · 铁律】
 1. **剧情连贯性**：每一回合必须承接上一回合的结尾，不能跳戏。
-2. **玩家 = 视角中心**：禁止跳到彼得视角，禁止替玩家做决定、替玩家说话。
-3. **结尾必须用【选项】列出 A. B. C. D.**，每个选项各占一行，不要加 markdown 加粗，不要改成【你的选择】等别的标题。
+2. **玩家 = 视角中心**：禁止跳到 ${q.charName || "彼得·帕克"} 视角，禁止替玩家做决定、替玩家说话。
+3. **结尾必须用【选项】列出 A. B. C. D.**，每个选项各占一行且都是玩家可立即采取的具体行动，不要加 markdown 加粗，不要改成【你的选择】等别的标题；**【选项】之后绝对禁止任何文字**（完结标记除外）。
 
 【收尾逻辑 · 极重要】
 本剧场**一共只有 8 回合**。你的剧情节奏必须符合：
@@ -8841,54 +8866,11 @@ ${theaterWordRule(wr)}
     }
 
     const res = await callAI([{ role: "user", content: "继续" }], sysPrompt);
-const isFinished = /【小剧场完结】/.test(res);
-
-// ============================================================
-// ★ 兼容多种"选项标题"写法：只要匹配到"选项/你的选择/选择"这类字样，
-//   或者正文里出现连续的 A. B. C. D. 行，就把后面当选项处理
-// ============================================================
-function splitStoryAndOptions(raw) {
-  let text = String(raw || "").replace(/【小剧场完结】/g, "").replace(/【剧情】/g, "").trim();
-
-  // 1. 找标题：** 【你的选择】 ** / 【选项】 / 【选择】 / 你的选择等
-  //    允许前后有 markdown 加粗、空格、冒号
-  const titleRe = /(?:\*{0,2}\s*)?[【\[]\s*(?:选项|你的选择|行动选择|请选择|选择)\s*[】\]]\s*(?:\*{0,2})?/i;
-  const m = text.match(titleRe);
-
-  let storyPart = text;
-  let optionsPart = "";
-
-  if (m && typeof m.index === "number") {
-    storyPart = text.slice(0, m.index).trim();
-    optionsPart = text.slice(m.index + m[0].length).trim();
-  } else {
-    // 2. 没找到标题 → 用"连续的 A. / B. 行"来猜选项起点
-    const lines = text.split("\n");
-    let firstABCD = -1;
-    for (let i = 0; i < lines.length; i++) {
-      if (/^\s*(?:\*{0,2}\s*)?A[\.\、\:：]/.test(lines[i])) {
-        // 且后面 3 行里至少要再出现 B 或 C
-        const next = lines.slice(i + 1, i + 4).join("\n");
-        if (/^\s*(?:\*{0,2}\s*)?[BC][\.\、\:：]/m.test(next)) {
-          firstABCD = i;
-          break;
-        }
-      }
-    }
-    if (firstABCD > -1) {
-      storyPart = lines.slice(0, firstABCD).join("\n").trim();
-      optionsPart = lines.slice(firstABCD).join("\n").trim();
-    }
-  }
-
-  // 3. 选项里如果还夹了"自定义行动"这种 D. 项，也算选项，保留
-  return { storyPart, optionsPart };
-}
-
-const { storyPart, optionsPart } = splitStoryAndOptions(res);
-
-q.story = storyPart;
-q.options = optionsPart;
+// ★ 统一解析：正文与选项同源，彻底杜绝选项混入正文或残留【…】标题
+const parsed = parseTheaterResponse(res);
+const isFinished = parsed.isFinished;
+q.story = parsed.story;
+q.options = parsed.options;
     // 🌌 跨宇宙剧场最多 20 回合；普通剧场最多 8 回合
 const maxTurns = q.universe === "multiverse" ? 20 : 8;
 q.closed = isFinished || q.history.length >= maxTurns;
@@ -19184,6 +19166,23 @@ Theater: {
             </button>
           </div>
 
+          <div class="card" style="margin-top:12px;">
+            <div style="font-size:11px;color:var(--accent-2);font-weight:700;letter-spacing:.16em;">DERIVED THEATER</div>
+            <div style="font-size:15px;font-weight:750;color:var(--text);margin:6px 0;">🧬 套用过往剧场推演</div>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.65;">复制所选剧场的背景与写作设定，推演一个全新的独立剧场；原剧场及其已推演剧情完整保留，同名自动按 ⅡⅢⅣⅤⅥ… 标注。</p>
+            <select id="thDeriveSource" aria-label="选择要套用背景的过往剧场" style="width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--text);font-size:12px;outline:none;margin-bottom:10px;">
+              ${list.length ? list.map(q => `<option value="${esc(q.id)}">${esc(q.title)} · ${esc(q.date)} · ${(q.history||[]).length}轮</option>`).join("") : `<option value="">还没有可套用的过往剧场</option>`}
+            </select>
+            <button type="button" class="btn" id="thDeriveBtn" style="width:100%;" ${active || !list.length ? "disabled" : ""}>套用背景并推演</button>
+          </div>
+
+          <div class="card" style="margin-top:12px;background:linear-gradient(145deg, color-mix(in srgb, var(--accent-2) 10%, var(--panel)), var(--panel));">
+            <div style="font-size:11px;color:var(--accent-2);font-weight:700;letter-spacing:.16em;">EXTERNAL PROMPT</div>
+            <div style="font-size:15px;font-weight:750;color:var(--text);margin:6px 0;">📥 站外指令一键套用</div>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.65;">粘贴 $...$ 包裹的站外指令，自动将 user 替换为玩家名、char 替换为你选定的联系人，并自适应拆分为背景、议题与写作要求，套用后仍可自由修改。</p>
+            <button type="button" class="btn" id="thExternalBtn" style="width:100%;" ${active ? "disabled" : ""}>粘贴并套用站外指令</button>
+          </div>
+
           <div class="th-section-title">⚙️ 新剧场自定义</div>
           <div class="card">
             <p class="wr-note" style="margin:0 0 10px;">仅作用于接下来新建的自定义剧场；开场与后续每轮续写都按此字数区间生成。</p>
@@ -19228,6 +19227,7 @@ Theater: {
                   ${q.closed
                     ? `<button class="th-history-review" data-review="${esc(q.id)}" style="background:rgba(76,175,80,.12);color:#4caf50;border:1px solid #4caf50;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">📖 回顾</button>`
                     : `<button class="th-history-continue" data-continue="${esc(q.id)}" style="background:var(--accent-2);color:#fff;border:none;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">▶ 继续</button>`}
+                  <button class="th-history-derive" data-derive="${esc(q.id)}" ${active ? "disabled" : ""} style="background:var(--panel-2);color:var(--accent-2);border:1px solid color-mix(in srgb, var(--accent-2) 40%, var(--line));border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;opacity:${active ? ".45" : "1"};">🧬 推演</button>
                   <button class="th-history-del" data-del="${esc(q.id)}" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;padding:2px;">✕</button>
                 </div>
               </div>
@@ -19287,6 +19287,31 @@ Theater: {
       this.showSetup(body);
     };
 
+    // 套用过往剧场背景推演
+    const deriveBtn = body.querySelector("#thDeriveBtn");
+    if (deriveBtn) deriveBtn.onclick = () => {
+      if (active) return toast("请先完成当前进行中的剧场");
+      const srcId = body.querySelector("#thDeriveSource").value;
+      if (!srcId) return toast("请先选择一个过往剧场");
+      this.deriveFromTheater(srcId, body);
+    };
+
+    // 站外指令一键套用
+    const extBtn = body.querySelector("#thExternalBtn");
+    if (extBtn) extBtn.onclick = () => {
+      if (active) return toast("请先完成当前进行中的剧场");
+      this.showExternalPromptModal(body);
+    };
+
+    // 历史项 · 单条推演
+    body.querySelectorAll(".th-history-derive").forEach(el => {
+      el.onclick = (e) => {
+        e.stopPropagation();
+        if (active) return toast("请先完成当前进行中的剧场");
+        this.deriveFromTheater(el.dataset.derive, body);
+      };
+    });
+
     // 历史项
     body.querySelectorAll(".th-history-item").forEach(el => {
       el.onclick = (e) => {
@@ -19338,11 +19363,8 @@ Theater: {
     defaultBg: `【宇宙背景】${u.background}\n【宇宙规则】${u.rules}`,
     defaultIdentity: "同学",
     defaultTone: "自由",
-    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax }) => {
+    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax, date, timeNode }) => {
       const wr = { min: wordMin, max: wordMax };
-      body.innerHTML = `<div class="loader"><div class="spin"></div>正在开启「${esc(u.title)}」...</div>`;
-      const sNow = store.getState();
-      const date = `${sNow.gameYear}年${sNow.gameMonth}月${sNow.gameDay}日`;
 
       const povRule = pov === "first"
         ? "【叙事人称 · 第一人称】全程用「我」称呼玩家。玩家=我。"
@@ -19382,14 +19404,10 @@ ${bg}
 
       const res = await callAI([{ role: "user", content: "开始" }], sysPrompt);
 
-      const titleMatch = res.match(/【小剧场标题[:：]\s*(.+?)】/);
-      const optionsIdx = res.indexOf("【选项】");
-      const storyText = (optionsIdx > -1 ? res.slice(0, optionsIdx) : res)
-        .replace("【剧情】", "")
-        .replace(/【小剧场标题[:：].*?】/g, "")
-        .trim();
-      const optionsText = optionsIdx > -1 ? res.slice(optionsIdx + 4).trim() : "";
-      const title = titleMatch ? titleMatch[1].trim() : u.title;
+      const parsed = parseTheaterResponse(res);
+      const storyText = parsed.story;
+      const optionsText = parsed.options;
+      const title = parsed.title || u.title;
 
       const q = {
         id: "th_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
@@ -19401,6 +19419,7 @@ ${bg}
         pov,
         userName,
         date,
+        timeNode: timeNode || null,
         story: storyText,
         options: optionsText,
         history: [],
@@ -19537,12 +19556,9 @@ ${bg}
     defaultBg: `【宇宙 A】${uA.title}（${uA.year}）\n背景：${uA.background}\n规则：${uA.rules}\n\n【宇宙 B】${uB.title}（${uB.year}）\n背景：${uB.background}\n规则：${uB.rules}`,
     defaultIdentity: "跨宇宙见证者",
     defaultTone: "自由",
-    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax }) => {
+    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax, date, timeNode }) => {
       const wr = { min: wordMin, max: wordMax };
-      body.innerHTML = `<div class="loader"><div class="spin"></div>正在撕裂多元宇宙...</div>`;
 
-      const sNow = store.getState();
-      const date = `${sNow.gameYear}年${sNow.gameMonth}月${sNow.gameDay}日`;
       const profile = store.getProfile();
       const playerName = profile.name || userName || "玩家";
       const playerPronoun = profile.gender === "male" ? "他" : (profile.gender === "nonbinary" ? "TA" : "她");
@@ -19592,14 +19608,10 @@ ${bg}
 
       const res = await callAI([{ role: "user", content: "开始跨宇宙相遇" }], sysPrompt);
 
-      const titleMatch = res.match(/【小剧场标题[:：]\s*(.+?)】/);
-      const optionsIdx = res.indexOf("【选项】");
-      const storyText = (optionsIdx > -1 ? res.slice(0, optionsIdx) : res)
-        .replace("【剧情】", "")
-        .replace(/【小剧场标题[:：].*?】/g, "")
-        .trim();
-      const optionsText = optionsIdx > -1 ? res.slice(optionsIdx + 4).trim() : "";
-      const title = titleMatch ? titleMatch[1].trim() : "跨宇宙相遇";
+      const parsed = parseTheaterResponse(res);
+      const storyText = parsed.story;
+      const optionsText = parsed.options;
+      const title = parsed.title || "跨宇宙相遇";
 
       const q = {
         id: "th_mv_" + Date.now() + "_" + Math.random().toString(36).slice(2),
@@ -19613,6 +19625,7 @@ ${bg}
         pov,
         userName: userName || playerName,
         date,
+        timeNode: timeNode || null,
         story: storyText,
         options: optionsText,
         history: [],
@@ -19647,7 +19660,8 @@ ${bg}
 //     defaultTone: string,
 //     title: string,        // 弹窗标题
 //     subtitle: string,     // 副标题
-//     onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax }) => void
+//     defaultName / showNameField / defaultRules / showRulesField / defaultPov / defaultTimeNode / sourceNote
+//     onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax, name, rules, date, timeNode }) => void
 //   }
 // ============================================================
 showTheaterSetupForm(config) {
@@ -19660,14 +19674,28 @@ showTheaterSetupForm(config) {
     defaultBg = "",
     defaultIdentity = "",
     defaultTone = "自由",
+    defaultName = "",
+    showNameField = false,
+    defaultRules = "",
+    showRulesField = false,
+    defaultPov = "second",
+    defaultTimeNode = null,
+    sourceNote = "",
     title = "✏️ 自定义小剧场",
     subtitle = "CUSTOM THEATER",
     onGenerate
   } = config || {};
   const wordScope = (mode === "universe" || mode === "multiverse") ? "official" : "new";
+  const initTimeHint = mode === "universe" && universeInfo && universeInfo.year
+    ? { year: universeInfo.year }
+    : (mode === "multiverse" && multiverseInfo && multiverseInfo.uA && multiverseInfo.uA.year
+        ? { year: multiverseInfo.uA.year }
+        : null);
+  const initialTime = getTheaterCurrentTimeNode(defaultTimeNode || initTimeHint);
 
   // ===== 遮罩 =====
   const overlay = document.createElement("div");
+  overlay.className = "th-setup-overlay";
   overlay.style.cssText = "position:absolute;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:900;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;";
   document.querySelector(".device").appendChild(overlay);
 
@@ -19678,9 +19706,13 @@ showTheaterSetupForm(config) {
   // ===== 顶部（会根据 mode 变色）=====
   const headerBg = mode === "multiverse"
     ? "linear-gradient(135deg,rgba(138,43,226,.20),rgba(45,107,255,.10))"
-    : (mode === "universe" && universeInfo
-        ? `linear-gradient(135deg,color-mix(in srgb, ${universeInfo.color} 22%, transparent),rgba(0,0,0,.02))`
-        : "linear-gradient(135deg,rgba(45,107,255,.16),rgba(230,36,41,.10))");
+    : (mode === "derive"
+        ? "linear-gradient(135deg,rgba(45,107,255,.20),rgba(76,175,80,.10))"
+        : (mode === "external"
+            ? "linear-gradient(135deg,rgba(230,36,41,.18),rgba(138,43,226,.12))"
+            : (mode === "universe" && universeInfo
+                ? `linear-gradient(135deg,color-mix(in srgb, ${universeInfo.color} 22%, transparent),rgba(0,0,0,.02))`
+                : "linear-gradient(135deg,rgba(45,107,255,.16),rgba(230,36,41,.10))")));
 
   const header = document.createElement("div");
   header.style.cssText = `padding:18px 20px 14px;background:${headerBg};border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;`;
@@ -19733,6 +19765,39 @@ showTheaterSetupForm(config) {
 
   bodyEl.innerHTML = `
     ${universeCardHtml}
+    ${sourceNote ? `<div class="th-derive-source">${sourceNote}</div>` : ""}
+
+    ${showNameField ? `
+    <!-- 剧场名称 -->
+    <div style="margin-bottom:14px;">
+      <label for="th_name_title" style="font-size:12px;color:var(--text);font-weight:600;display:block;margin-bottom:6px;">剧场名称 <span style="font-size:11px;color:var(--muted);font-weight:400;">（同名自动按 ⅡⅢⅣⅤⅥ… 标注）</span></label>
+      <input id="th_name_title" maxlength="40" value="${esc(defaultName || "")}" placeholder="给这个新剧场起个名字"
+        style="width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--text);font-size:14px;outline:none;">
+    </div>` : ""}
+
+    <!-- 时间节点（年 / 月 / 日，日可选填） -->
+    <div class="th-time-card">
+      <div class="th-time-head">
+        <label class="th-time-label">时间节点 <small>（开场与续写全程生效）</small></label>
+        <span id="th_time_preview" class="th-time-preview">${esc(formatTheaterDate(initialTime))}</span>
+      </div>
+      <div class="th-time-row">
+        <label class="th-time-field th-time-year">
+          <span>年份</span>
+          <input id="th_time_year" type="number" min="1" max="9999" step="1" value="${initialTime.year}" placeholder="例如 2024">
+        </label>
+        <label class="th-time-field">
+          <span>月份</span>
+          <select id="th_time_month">${Array.from({length:12}, (_, i) =>
+            `<option value="${i + 1}" ${initialTime.month === i + 1 ? "selected" : ""}>${i + 1}月</option>`).join("")}</select>
+        </label>
+        <label class="th-time-field">
+          <span>日期（可选）</span>
+          <select id="th_time_day"><option value="" ${initialTime.day === "" ? "selected" : ""}>日（可选）</option>${Array.from({length:31}, (_, i) =>
+            `<option value="${i + 1}" ${initialTime.day === i + 1 ? "selected" : ""}>${i + 1}日</option>`).join("")}</select>
+        </label>
+      </div>
+    </div>
 
     <!-- 背景设定 -->
     <div style="margin-bottom:14px;">
@@ -19740,11 +19805,19 @@ showTheaterSetupForm(config) {
         背景设定 <span style="color:#e62429;">*</span>
         <span style="font-size:11px;color:var(--muted);font-weight:400;">（AI 会严格按它生成开场）</span>
       </label>
-      <textarea id="th_bg" rows="5" maxlength="800"
+      <textarea id="th_bg" rows="5"
         placeholder="例如：平行宇宙，彼得和玩家都是中城高中二年级学生，学校组织去欧洲游学，在威尼斯遇到神秘客……"
         style="width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--text);font-size:14px;line-height:1.6;resize:vertical;min-height:110px;font-family:inherit;outline:none;">${esc(defaultBg || "")}</textarea>
-      <div style="text-align:right;font-size:11px;color:var(--muted);margin-top:4px;"><span id="th_bg_count">${(defaultBg || "").length}</span>/800</div>
+      <div style="text-align:right;font-size:11px;color:var(--muted);margin-top:4px;"><span id="th_bg_count">${(defaultBg || "").length}</span> 字 · 无上限</div>
     </div>
+
+    ${showRulesField ? `
+    <!-- 写作要求 -->
+    <div style="margin-bottom:14px;">
+      <label for="th_rules" style="font-size:12px;color:var(--text);font-weight:600;display:block;margin-bottom:6px;">写作要求 <span style="font-size:11px;color:var(--muted);font-weight:400;">（开场与每回合续写全程生效）</span></label>
+      <textarea id="th_rules" rows="5" maxlength="3000" placeholder="从站外指令中拆分出的写作要求，可自由修改……"
+        style="width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--text);font-size:13px;line-height:1.6;resize:vertical;min-height:100px;font-family:inherit;outline:none;">${esc(defaultRules || "")}</textarea>
+    </div>` : ""}
 
     <!-- 你的身份 -->
     <div style="margin-bottom:14px;">
@@ -19812,7 +19885,7 @@ showTheaterSetupForm(config) {
   panel.appendChild(footer);
 
   // ===== 逻辑 =====
-  let selectedPov = "second";
+  let selectedPov = defaultPov || "second";
   const povBtns = bodyEl.querySelectorAll(".th-pov-opt");
   const nameField = bodyEl.querySelector("#th_nameField");
   const refreshPovUI = () => {
@@ -19835,47 +19908,100 @@ showTheaterSetupForm(config) {
     bgCount.textContent = bgInput.value.length;
   });
 
+  const timeYear = bodyEl.querySelector("#th_time_year");
+  const timeMonth = bodyEl.querySelector("#th_time_month");
+  const timeDay = bodyEl.querySelector("#th_time_day");
+  const timePreview = bodyEl.querySelector("#th_time_preview");
+  const readTimeNode = () => ({
+    year: parseInt(timeYear.value, 10) || "",
+    month: parseInt(timeMonth.value, 10) || "",
+    day: timeDay.value ? (parseInt(timeDay.value, 10) || "") : ""
+  });
+  const refreshTimePreview = () => { timePreview.textContent = formatTheaterDate(readTimeNode()); };
+  [timeYear, timeMonth, timeDay].forEach(el => {
+    el.oninput = refreshTimePreview;
+    el.onchange = refreshTimePreview;
+  });
+  refreshTimePreview();
+
   const readWordRange = bindTheaterWordPicker(bodyEl, "thSetup", wordScope);
 
-  const close = () => overlay.remove();
-  overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
+  // ===== 防误触关闭：填写表单时不响应背景点击，只由「取消 / ✕ / Esc」显式关闭 =====
+  let closed = false;
+  const onOverlayKey = (e) => {
+    if (e.key !== "Escape" && e.key !== "Backspace") return;
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+  };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener("keydown", onOverlayKey, true);
+    overlay.remove();
+  };
+  document.addEventListener("keydown", onOverlayKey, true);
+  overlay.addEventListener("click", (e) => e.stopPropagation());
+  panel.addEventListener("click", (e) => e.stopPropagation());
   footer.querySelector("#th_cancel").onclick = close;
   header.querySelector("#thSetupClose").onclick = close;
 
-  footer.querySelector("#th_gen").onclick = async () => {
+  const genBtn = footer.querySelector("#th_gen");
+  const genLabel = genBtn.textContent;
+  genBtn.onclick = async () => {
+    if (genBtn.disabled || closed) return;
     const bg = bgInput.value.trim();
     const identity = bodyEl.querySelector("#th_identity").value.trim();
     const tone = bodyEl.querySelector("#th_tone").value;
     const userName = bodyEl.querySelector("#th_name").value.trim() || profile.name || "玩家";
+    const nameEl = bodyEl.querySelector("#th_name_title");
+    const rulesEl = bodyEl.querySelector("#th_rules");
+    const name = nameEl ? nameEl.value.trim() : "";
+    const rules = rulesEl ? rulesEl.value.trim() : "";
     const wordRange = readWordRange();
+    const timeNode = readTimeNode();
+
+    if (!timeNode.year || timeNode.year < 1 || timeNode.year > 9999) return toast("请填写有效的年份（1–9999）");
+    if (!timeNode.month || timeNode.month < 1 || timeNode.month > 12) return toast("请选择月份");
+    if (timeNode.day && (timeNode.day < 1 || timeNode.day > 31)) return toast("请填写有效的日期（1–31，可留空）");
+    const date = formatTheaterDate(timeNode);
 
     if (!bg) return toast("请填写背景设定");
     if (!identity) return toast("请填写你的身份");
     if (bg.length < 10) return toast("背景设定太短了（至少 10 个字）");
 
-    close();
+    // ★ 先保留表单与已填内容，只在生成成功后关闭；失败可原地重试
+    genBtn.disabled = true;
+    genBtn.textContent = "生成中...";
     try {
-      await onGenerate({ bg, identity, tone, pov: selectedPov, userName, wordMin: wordRange.min, wordMax: wordRange.max });
+      await onGenerate({ bg, identity, tone, pov: selectedPov, userName, wordMin: wordRange.min, wordMax: wordRange.max, name, rules, date, timeNode });
+      close();
     } catch (e) {
-      toast("生成失败：" + e.message);
+      genBtn.disabled = false;
+      genBtn.textContent = genLabel;
+      toast("生成失败：" + (e && e.message ? e.message : "未知错误"));
     }
   };
 },
-  // ===== 自定义小剧场设置 =====
-  showSetup(body) {
+  // ===== 自定义 / 推演 / 站外指令 · 统一小剧场设置 =====
+  showSetup(body, preset) {
   const self = this;
+  const p = preset || {};
   this.showTheaterSetupForm({
-    mode: "custom",
-    title: "✏️ 自定义小剧场",
-    subtitle: "CUSTOM THEATER",
-    defaultBg: "",
-    defaultIdentity: store.getProfile().identity || "同学",
-    defaultTone: "自由",
-    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax }) => {
+    mode: p.mode || "custom",
+    title: p.title || "✏️ 自定义小剧场",
+    subtitle: p.subtitle || "CUSTOM THEATER",
+    defaultBg: p.defaultBg || "",
+    defaultIdentity: p.defaultIdentity || store.getProfile().identity || "同学",
+    defaultTone: p.defaultTone || "自由",
+    defaultName: p.defaultName || "",
+    showNameField: !!p.showNameField,
+    defaultRules: p.defaultRules || "",
+    showRulesField: !!p.showRulesField,
+    defaultPov: p.defaultPov || "second",
+    defaultTimeNode: p.defaultTimeNode || null,
+    sourceNote: p.sourceNote || "",
+    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax, name, rules, date, timeNode }) => {
       const wr = { min: wordMin, max: wordMax };
-      body.innerHTML = `<div class="loader"><div class="spin"></div>生成开场中...</div>`;
-      const sNow = store.getState();
-      const date = `${sNow.gameYear}年${sNow.gameMonth}月${sNow.gameDay}日`;
 
       const povRule = pov === "first"
         ? "【第一人称】全程用「我」称呼玩家。"
@@ -19883,47 +20009,52 @@ showTheaterSetupForm(config) {
         ? "【第二人称】全程用「你」称呼玩家。"
         : `【第三人称】全程用「${userName}」称呼玩家。`;
 
-      const sysPrompt = `你是一个剧情 DM，正在生成一个**独立小剧场**（与 MCU 主线无关）。
-${buildBlacklistBanText([])}
-【用户自定义背景】
-${bg}
+      const isExternal = p.sourceKind === "external";
+      const adaptBlock = (isExternal || p.worldAdapt === "spiderverse")
+        ? "\n" + buildTheaterWorldAdaptPrompt(p.charName, { external: true, date, identity, tone }) + "\n"
+        : "";
+      const sourceFraming = isExternal
+        ? `【站外指令原始素材 · 只提炼、不照搬】\n以下文字来自玩家粘贴的站外指令，只作为抽象情境与推演议题参考。**严禁照搬其中的对话原文、措辞、人物语气、场景顺序、小节标题与现成选项**；必须按上方玩家人设、联系人人设、设定时间背景与蜘蛛侠世界重新构思全新场景、全新对白与全新行动选项。\n`
+        : "【用户自定义背景】\n";
 
-【玩家身份】${identity}
-【氛围倾向】${tone}
-【当前日期】${date}
+      const sysPrompt = `你是一个剧情 DM，正在生成一个**独立小剧场**（与 MCU 主线无关）。
+${adaptBlock}${buildBlacklistBanText([])}
+${sourceFraming}${bg}
+${rules ? `\n【本剧场写作要求 · 须全程遵守】\n${rules}\n` : ""}
+【玩家身份（须与玩家人设一致）】${identity}
+${p.charName ? `【本剧场核心角色】${p.charName}（由玩家指定，按其在联系人中的性格、身份与关系展开）\n` : ""}【氛围倾向】${tone}
+【当前时间节点（必须落实到季节、天气、街景、服装与事件逻辑）】${date}
 
 ${povRule}
 
 【绝对铁律】
 1. 玩家 = 视角中心。
-2. 禁止跳到彼得视角。
+2. 禁止跳到 ${p.charName || "彼得·帕克"} 视角。
 3. 玩家的行动要留白，不替玩家决定。
 4. 不替玩家说话。
 
 【要求】
 1. ${theaterWordRule(wr)}（围绕玩家视角写开场剧情）
-2. 结尾必须用【选项】列出 A. B. C. D.，每个选项各占一行。
+2. 结尾必须用【选项】列出 A. B. C. D.，每个选项各占一行，每项都是玩家可立即采取的具体行动；【选项】之后绝对禁止任何文字。
 3. 最后一行：【小剧场标题: 不超过8个字】
 
 【文风】电影镜头感，严禁 AI 腔。英文对白用 *"..."*（中文翻译）格式。`;
 
       const res = await callAI([{ role: "user", content: "生成开场" }], sysPrompt);
 
-      const titleMatch = res.match(/【小剧场标题[:：]\s*(.+?)】/);
-      const optionsIdx = res.indexOf("【选项】");
-      const storyText = (optionsIdx > -1 ? res.slice(0, optionsIdx) : res)
-        .replace("【剧情】", "")
-        .replace(/【小剧场标题[:：].*?】/g, "")
-        .trim();
-      const optionsText = optionsIdx > -1 ? res.slice(optionsIdx + 4).trim() : "";
-      const title = titleMatch ? titleMatch[1].trim() : "小剧场";
+      const parsed = parseTheaterResponse(res);
+      const storyText = parsed.story;
+      const optionsText = parsed.options;
+      const title = nextTheaterTitle(name || parsed.title || "小剧场");
 
       const q = {
         id: "th_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
         title,
         background: bg,
+        writingRules: rules || "",
         identity, tone, pov, userName,
         date,
+        timeNode: timeNode || null,
         story: storyText,
         options: optionsText,
         history: [],
@@ -19932,7 +20063,11 @@ ${povRule}
         openingStory: storyText,
         openingOptions: optionsText,
         wordMin: wr.min,
-        wordMax: wr.max
+        wordMax: wr.max,
+        sourceKind: p.sourceKind || "custom",
+        derivedFrom: p.derivedFrom || null,
+        charName: p.charName || "",
+        worldAdapt: (isExternal || p.worldAdapt === "spiderverse") ? "spiderverse" : ""
       };
 
       const all = JSON.parse(localStorage.getItem("sv_theaters") || "[]");
@@ -19945,6 +20080,107 @@ ${povRule}
     }
   });
 },
+
+  // ===== 套用过往剧场背景做新剧场推演（不覆盖原剧场） =====
+  deriveFromTheater(id, body) {
+    const list = JSON.parse(localStorage.getItem("sv_theaters") || "[]");
+    const src = list.find(x => x.id === id);
+    if (!src) return toast("源剧场不存在");
+    if (list.some(x => !x.closed)) return toast("请先完成当前进行中的剧场");
+    const base = theaterBaseTitle(src.title);
+    this.showSetup(body, {
+      mode: "derive",
+      title: "🧬 套用过往剧场推演",
+      subtitle: "DERIVED THEATER · 原剧场保留不变",
+      defaultBg: src.background || "",
+      defaultIdentity: src.identity || store.getProfile().identity || "同学",
+      defaultTone: src.tone || "自由",
+      defaultPov: src.pov || "second",
+      defaultName: nextTheaterTitle(base),
+      showNameField: true,
+      defaultRules: src.writingRules || "",
+      showRulesField: true,
+      defaultTimeNode: src.timeNode || parseTheaterDate(src.date),
+      sourceNote: `<b>源剧场：</b>${esc(src.title)} · ${esc(src.date)} · 已推演 ${(src.history || []).length} 轮<br><b>说明：</b>仅套用背景与写作设定生成新剧场，不会覆盖或改动原剧场已推演的内容；同名自动按 ⅡⅢⅣⅤⅥ… 标注。`,
+      sourceKind: "derive",
+      derivedFrom: src.id,
+      charName: src.charName || "",
+      worldAdapt: src.worldAdapt || ""
+    });
+  },
+
+  // ===== 站外指令一键套用 · 粘贴与联系人选择 =====
+  showExternalPromptModal(body) {
+    const profile = store.getProfile() || {};
+    const contacts = store.getContacts() || [];
+    const names = contacts.map(c => c.name).filter(Boolean);
+    if (!names.length) names.push("彼得·帕克");
+
+    const overlay = document.createElement("div");
+    overlay.className = "th-external-overlay";
+    overlay.style.cssText = "position:absolute;inset:0;background:rgba(0,0,0,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:900;display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;";
+    overlay.innerHTML = `
+      <div style="width:100%;max-width:440px;max-height:92vh;background:var(--panel);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;overflow:hidden;">
+        <div style="padding:18px 20px 14px;background:linear-gradient(135deg,rgba(230,36,41,.18),rgba(138,43,226,.12));border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+          <div>
+            <div style="font-size:11px;color:var(--accent-2);letter-spacing:2px;font-weight:700;">EXTERNAL PROMPT</div>
+            <div style="font-size:17px;font-weight:800;color:var(--text);margin-top:2px;">📥 站外指令一键套用</div>
+          </div>
+          <button id="extClose" style="background:var(--panel-2);border:1px solid var(--line);color:var(--muted);width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:14px;">✕</button>
+        </div>
+        <div style="flex:1;overflow-y:auto;padding:16px 20px;">
+          <div class="th-derive-source" style="margin-bottom:12px;">
+            <b>自动替换：</b>user → ${esc(profile.name || "玩家")}；char → 下方所选联系人<br>
+            <b>自适应拆分：</b>自动分离「$…$」、写作要求，并按情境 / 议题 / 补充设定分段。
+          </div>
+          <div style="margin-bottom:12px;">
+            <label for="extChar" style="font-size:12px;color:var(--text);font-weight:600;display:block;margin-bottom:6px;">char 对应联系人 <span style="color:#e62429;">*</span></label>
+            <select id="extChar" style="width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--text);font-size:14px;outline:none;">
+              ${names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label for="extPrompt" style="font-size:12px;color:var(--text);font-weight:600;display:block;margin-bottom:6px;">粘贴站外指令 <span style="color:#e62429;">*</span></label>
+            <textarea id="extPrompt" rows="10" placeholder="粘贴 $...$ 包裹的完整指令，例如：&#10;$暂停目前的主线剧情，写一篇不计入主线的番外小剧场。&#10;某天，user和char路过一条河……&#10;写作要求&#10;严格结合char与user原本的性格……$" style="width:100%;box-sizing:border-box;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--text);font-size:13px;line-height:1.6;resize:vertical;min-height:180px;font-family:inherit;outline:none;"></textarea>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--line);background:var(--panel-2);flex-shrink:0;">
+          <button id="extCancel" class="btn ghost" style="flex:1;">取消</button>
+          <button id="extApply" class="btn" style="flex:1;">✨ 解析并套用</button>
+        </div>
+      </div>`;
+    document.querySelector(".device").appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.querySelector("#extClose").onclick = close;
+    overlay.querySelector("#extCancel").onclick = close;
+    overlay.addEventListener("click", (e) => e.stopPropagation());
+    overlay.querySelector("#extApply").onclick = () => {
+      const raw = overlay.querySelector("#extPrompt").value.trim();
+      const charName = overlay.querySelector("#extChar").value;
+      if (!raw) return toast("请先粘贴站外指令");
+      if (!charName) return toast("请选择 char 对应的联系人");
+      const parsed = parseExternalTheaterPrompt(raw, { playerName: profile.name || "玩家", charName });
+      if (!parsed) return toast("未解析到有效的指令内容");
+      close();
+      this.showSetup(body, {
+        mode: "external",
+        title: "📥 站外指令 · 一键套用",
+        subtitle: "EXTERNAL PROMPT · 已自适应拆分",
+        defaultBg: parsed.bg,
+        defaultRules: parsed.rules,
+        defaultName: parsed.title,
+        showNameField: true,
+        showRulesField: true,
+        defaultPov: parsed.pov || "third",
+        defaultIdentity: profile.identity || "同学",
+        sourceNote: `<b>已自动替换：</b>user → ${esc(parsed.playerName)}，char → ${esc(parsed.charName)}<br><b>已拆分为：</b>${parsed.sections} 段背景结构${parsed.hasRules ? " + 独立写作要求" : ""}。<br><b>改编规则：</b>只提炼情境与议题，不照搬指令对话原文与故事结构，将按玩家人设、${esc(parsed.charName)}人设与设定时间背景重构成蜘蛛侠世界剧情。下方全部字段均可自由修改。`,
+        sourceKind: "external",
+        charName
+      });
+      toast(`已套用：${parsed.sections} 段背景与写作要求，可继续修改`);
+    };
+  },
 
   bindChat(q) {
     const contacts = store.getContacts();
@@ -19980,6 +20216,18 @@ ${povRule}
 
   renderQuest(body, q) {
     const isClosed = q.closed;
+    // ★ 修复选项缺失或混入残句的旧剧场，保证始终有可点击的行动选项
+    if (ensureTheaterOptions(q)) {
+      try {
+        const _list = JSON.parse(localStorage.getItem("sv_theaters") || "[]");
+        const _i = _list.findIndex(x => x.id === q.id);
+        if (_i > -1) {
+          _list[_i].options = q.options;
+          _list[_i].story = q.story;
+          localStorage.setItem("sv_theaters", JSON.stringify(_list));
+        }
+      } catch (e) {}
+    }
    let universeBadge = "";
     if (q.universe === "multiverse") {
       const uA = WORLD.parallelUniverses.find(u => u.key === q.universeA);
@@ -20013,6 +20261,7 @@ ${povRule}
             <span>${esc(q.tone)}</span>
           </div>
           <div class="th-quest-bg">${esc((q.background || "").slice(0, 100))}...</div>
+          ${q.writingRules ? `<details class="th-rules-detail"><summary>📝 写作要求 · 全程生效</summary><div>${esc(q.writingRules)}</div></details>` : ""}
         </div>
 
         <div class="th-quest-actions" style="flex-wrap:wrap;">
@@ -20107,69 +20356,19 @@ sb.querySelector("#retryBtn").onclick = (e) => {
 //   4. 允许选项被写成连续单行，没有换行 → 先按 A/B/C/D 断句
 // ============================================================
 function parseOptions(raw) {
-  if (!raw) return [];
-
-  let text = String(raw).trim();
-
-  // 先把各种反引号/``` 去掉
-  text = text.replace(/```[a-z]*/gi, "").replace(/```/g, "");
-
-  // ★ 关键：只在"选项标记之后"的区域做拆行，不污染正文
-  const markerMatch = text.match(/[【\[]\s*(?:选项|你的选择|行动选择|请选择|选择)\s*[】\]]/i);
-  if (markerMatch) {
-    const markerEnd = markerMatch.index + markerMatch[0].length;
-    const before = text.slice(0, markerEnd);
-    let after = text.slice(markerEnd);
-
-    // 只在选项区域里做 " B." " C." " D." 拆行
-    after = after.replace(/([^\n])\s+([B-D])\s*[\.\、\:：\)]\s*/g, (m, p1, p2) => {
-      return p1 + "\n" + p2 + ". ";
-    });
-
-    text = before + after;
-  } else {
-    // 没找到选项标记时，才在全文里尝试拆行（保留原有兜底行为）
-    text = text.replace(/([^\n])\s+([B-D])\s*[\.\、\:：\)]\s*/g, (m, p1, p2) => {
-      return p1 + "\n" + p2 + ". ";
-    });
-  }
-
-  // 按行提取
-  const lines = text.split("\n");
-  const collected = [];
-  let current = null;
-
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
-    if (!line) continue;
-
-    const m = line.match(/^(?:\*{0,2}\s*)?([A-D])\s*[\.\、\:：\)]\s*(?:\*{0,2}\s*)?(.+)$/);
-
-    if (m) {
-      if (current) collected.push(current);
-      current = (m[1] + ". " + m[2]).trim();
-    } else {
-      if (current) {
-        current += " " + line;
-      } else {
-        continue;
-      }
-    }
-  }
-  if (current) collected.push(current);
-
-  return collected;
+  // ★ 统一清洗：只保留 A-D 四项，截断选项后的游离文本，不足则兜底补齐
+  return sanitizeTheaterOptions(raw).split("\n").filter(Boolean);
 }
 
 const opts = parseOptions(q.options);
 
-optsEl.innerHTML = opts.map(o => {
-  // 转义单引号，防止 onclick 里字符串断裂
-  const safe = String(o).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, " ");
-  return `
-    <button class="th-option-btn" onclick="window.advanceTheater('${q.id}', '${safe}')">${formatDialogue(o)}</button>
-  `;
-}).join("");
+optsEl.innerHTML = opts.map((o, i) =>
+  `<button type="button" class="th-option-btn" data-opt-idx="${i}">${formatDialogue(o)}</button>`
+).join("");
+// ★ 事件绑定代替内联 onclick，避免选项里的引号 / 反斜杠 / 换行导致点击失效
+optsEl.querySelectorAll(".th-option-btn").forEach((btn, i) => {
+  btn.onclick = () => window.advanceTheater(q.id, opts[i]);
+});
 
     const input = body.querySelector("#thCustomAct");
     const send = () => {
@@ -20357,6 +20556,7 @@ if (closedReviewBtn) {
             <span>共 ${(q.history || []).length + (q.story ? 1 : 0)} 段</span>
           </div>
           <div class="th-quest-bg">${esc((q.background || "").slice(0, 100))}...</div>
+          ${q.writingRules ? `<details class="th-rules-detail"><summary>📝 写作要求 · 全程生效</summary><div>${esc(q.writingRules)}</div></details>` : ""}
         </div>
 
         <div class="th-quest-actions">
@@ -20791,13 +20991,9 @@ ${theaterWordRule()}（写一段开头剧情）
 
       const res = await callAI([{ role: "user", content: "开始" }], sysPrompt);
 
-      const titleMatch = res.match(/【小剧场标题[:：]\s*(.+?)】/);
-      const optionsIdx = res.indexOf("【选项】");
-      const storyText = (optionsIdx > -1 ? res.slice(0, optionsIdx) : res)
-        .replace("【剧情】", "")
-        .replace(/【小剧场标题[:：].*?】/g, "")
-        .trim();
-      const optionsText = optionsIdx > -1 ? res.slice(optionsIdx + 4).trim() : "";
+      const parsed = parseTheaterResponse(res);
+      const storyText = parsed.story;
+      const optionsText = parsed.options;
 
       const q = {
         id: "th_mj_showdown_" + Date.now(),
@@ -27753,6 +27949,8 @@ const ROUTE_META = {
 
 const AppRouter = {
   showLanding(appId) {
+    // ★ 剧场设置弹窗打开期间，忽略任何路由跳转，防止填写中被弹回剧场分流首页
+    if (document.querySelector(".th-setup-overlay, .th-external-overlay")) return false;
     const meta = ROUTE_META[appId];
     const tabs = HUB_TABS[appId];
     if (!meta || !tabs || !apps[appId]) return false;
@@ -27793,6 +27991,7 @@ const AppRouter = {
     return true;
   },
   enter(appId, key) {
+    if (document.querySelector(".th-setup-overlay, .th-external-overlay")) return false;
     if (!apps[appId]) return;
     $("#desktop").classList.remove("active");
     $("#appView").classList.add("active");
@@ -27951,6 +28150,346 @@ function bindTheaterWordPicker(root, prefix, scope) {
   return read;
 }
 
+/* ============================================================
+   Theater · 自定义时间节点（年 / 月 / 日，日可选填）
+   ============================================================ */
+function getTheaterCurrentTimeNode(opts) {
+  const o = opts || {};
+  let s = {};
+  try { s = store.getState() || {}; } catch (e) {}
+  const year = parseInt(o.year, 10) || parseInt(s.gameYear, 10) || 2024;
+  const month = parseInt(o.month, 10) || parseInt(s.gameMonth, 10) || 1;
+  const dayRaw = o.day === undefined || o.day === null ? "" : String(o.day).trim();
+  const day = dayRaw ? (parseInt(dayRaw, 10) || "") : "";
+  return { year, month, day };
+}
+function formatTheaterDate(node) {
+  const n = node || {};
+  let s = {};
+  try { s = store.getState() || {}; } catch (e) {}
+  const year = parseInt(n.year, 10) || parseInt(s.gameYear, 10) || 2024;
+  const month = Math.max(1, Math.min(12, parseInt(n.month, 10) || 1));
+  const d = parseInt(n.day, 10);
+  return `${year}年${month}月${d >= 1 && d <= 31 ? d + "日" : ""}`;
+}
+function parseTheaterDate(str) {
+  const m = String(str || "").match(/(\d{1,4})\s*年\s*(\d{1,2})\s*月(?:\s*(\d{1,2})\s*日?)?/);
+  if (!m) return null;
+  return { year: +m[1], month: +m[2], day: m[3] ? +m[3] : "" };
+}
+
+/* ============================================================
+   Theater · 世界观与文风自适应 + 统一选项解析（兼容无【选项】标记）
+   ============================================================ */
+function detectTheaterPov(raw) {
+  const t = String(raw || "");
+  if (/人称\s*[:：]?\s*第一|用「我」称呼玩家|以我为主角/.test(t)) return "first";
+  if (/人称\s*[:：]?\s*第二|用「你」称呼玩家/.test(t)) return "second";
+  if (/人称\s*[:：]?\s*第三|用玩家名称呼玩家/.test(t)) return "third";
+  return "";
+}
+/* ---- 蜘蛛侠模拟器 · 世界观与文风自适应基线（站外指令剧场） ---- */
+function buildTheaterWorldAdaptPrompt(charName, opts) {
+  const o = opts || {};
+  const profile = store.getProfile() || {};
+  const s = store.getState() || {};
+  const phase = WORLD.timeline[s.anchor] || WORLD.timeline[0];
+  const g = getGenderInfo(profile);
+  const contacts = store.getContacts() || [];
+  const contact = contacts.find(c => c && c.name === charName) || null;
+  const contactDesc = contact ? String(contact.desc || contact.relationship || "").trim() : "";
+  const contactNote = contact && contact.note ? String(contact.note).trim() : "";
+  const contactAff = typeof getAffinityOf === "function" ? getAffinityOf(charName) : (s.affinity || 0);
+  let intimacy;
+  if (contactAff < 21) intimacy = "好感度较低（陌生/点头之交），禁止任何恋爱、暧昧、告白与亲密肢体接触。";
+  else if (contactAff < 51) intimacy = "普通朋友，仅允许客气自然的相处，禁止主动亲密、吃醋、告白。";
+  else if (contactAff < 101) intimacy = "信任好友，可玩笑、并肩、拍肩，严禁暧昧、牵手、拥抱、告白。";
+  else if (contactAff < 151) intimacy = "暧昧期，可牵手、拥抱、眼神停留、轻微逗弄，禁止过度越界。";
+  else intimacy = "亲密关系，可自然写亲吻、搂抱等恋人互动，但不得生硬插入。";
+  const worldbook = buildWorldbookPromptForScope("worldline");
+  const ban = buildBlacklistBanText([]);
+  const forbidden = (phase.forbidden && phase.forbidden.length) ? phase.forbidden.join("、") : "无额外禁项";
+  const allowed = (phase.allowed && phase.allowed.length) ? phase.allowed.join("、") : "彼得·帕克及世界线既有角色";
+  const date = o.date || formatTheaterDate({ year: s.gameYear, month: s.gameMonth, day: s.gameDay });
+  const playerExtra = [profile.appearance, profile.likes, profile.notes].filter(Boolean).join("；");
+  const playerPersona = [
+    `姓名：${profile.name || "玩家"}`,
+    `性别：${g.label}（用「${g.pronoun}」指代）`,
+    `性格：${profile.personality || "（未填写，按克制、贴合当下情境处理）"}`,
+    `背景：${profile.background || "（未填写）"}`,
+    `身份：${o.identity || profile.identity || "（未填写）"}`,
+    playerExtra ? `外貌/喜好/备注：${playerExtra}` : ""
+  ].filter(Boolean).join("；");
+  const contactPersona = [
+    contactDesc ? `联系人设定：${contactDesc}` : "",
+    contactNote ? `补充备注：${contactNote}` : "",
+    `与玩家当前好感度：${contactAff}`
+  ].filter(Boolean).join("；");
+
+  return `【蜘蛛侠世界模拟器 · 世界观与文风自适应 · 最高约束】
+你是「蜘蛛侠世界模拟器」的 DM。本剧场${o.external ? "由站外指令发起、作为独立番外" : "独立成篇"}，但**必须完整落在蜘蛛侠世界的世界观、人物关系与文风里**，严禁写成脱离本世界的泛都市言情、古风或 generic 网文：
+1. 世界坐标：MCU 纽约 / 皇后区 / 中城高中，彼得·帕克与玩家所在的世界线。当前阶段「${phase.name}」：${phase.summary}
+2. 角色归属：${charName || "彼得·帕克"} 必须按其在「蜘蛛侠世界模拟器」联系人中的真实身份、性格与关系展开${contactPersona ? `（${contactPersona}）` : ""}；其他出场人物同样要符合蜘蛛侠世界的身份、说话方式与彼此关系。不得凭空塞入与本世界无关的角色，不得套用与本世界关系不符的称呼（如「老公」「哥哥们儿」等泛言情称呼），不得把人物写成另一部作品里的性格。
+3. 本阶段允许出现：${allowed}；禁止出现：${forbidden}。
+4. ${WORLD.mjPolicy}
+5. 【玩家 · 人设 · 一切反应的唯一依据】${playerPersona}。玩家的开口、判断、下意识动作与处事方式都必须从这套人设推导；不替玩家决定、不替玩家说话。
+6. 【关系与亲密尺度 · 铁律】${intimacy}
+7. 【时间背景 · 强制落地】本剧场设定时间：${date}；对应阶段「${phase.name}」。季节、天气、昼夜、街景、衣着、交通、科技水平、社会氛围与人物处境都必须与这个年月及阶段一致；不得出现与该时间线冲突的地点、事件、年龄或称呼。
+8. 【文风 · 铁律】电影镜头感，严禁 AI 腔与排比说教；多动作、细节、感官描写；语气放松、口语、有生活感——角色会吐槽、会紧张、会突然认真，别像客服；英文对白用 *"..."*（中文翻译）格式，中文对白直接写中文不加括号翻译。
+9. 【站外指令改编 · 违反即失败】站外指令只提供「抽象情境与推演议题」，**绝不是照搬脚本**。必须：
+   - 严禁照搬指令里的对话原文、句子措辞、人物语气、场景地点、事件顺序、反转桥段与现成 A-D 选项；严禁输出任何章节式【…】小标题。
+   - 先只提炼「谁和谁、面临什么处境、要面对什么核心矛盾/选择」，再用蜘蛛侠世界真实地点与人物关系重新搭场景，按上面第 5、2、7 条的玩家人设、联系人人设与时间背景重写每一个动作和每一句对白，故事结构必须重组、不得逐段复刻。
+   - 若指令出现同貌多人、意外落水、病房、照片等设定，必须改写为符合本世界与当前时间线的合理事件（如中城/皇后区的任务误会、镜像幻象、多元宇宙投影或伪装），每个角色的说话方式都由其联系人设定推导，绝不套用指令台词。
+   - 若指令设定与当前好感度或关系冲突，用剧情内合理方式消化或降级，绝不硬拗。
+${ban}${worldbook}
+【行动选项 · 硬格式 · 违反即失败】
+正文结尾必须紧接【选项】并**只列 A. B. C. D. 四行**，每行都是基于本回合新场景与玩家人设原创的、玩家可立即采取的具体行动，不替玩家决定、不写玩家台词、不写心理结论、不照搬指令示例选项；**【选项】之后绝对禁止任何文字**（包括补充台词、解释、提问、小标题、署名或闲聊），正文中也不得出现任何【…】分节标题。`;
+}
+
+const THEATER_FALLBACK_OPTIONS = [
+  "A. 先观察眼前的状况，不急着开口",
+  "B. 主动开口问一句，把话题接过来",
+  "C. 退开半步，留出距离再决定",
+  "D. 按自己的想法另做行动"
+];
+const THEATER_OPT_MARKER = /[【\[]\s*\*{0,2}\s*(?:选项|你的选择|行动选择|请选择|你的下一步行动|选择)\s*\*{0,2}\s*[】\]]/i;
+const THEATER_OPT_LINE_RE = /^\s*(?:\*{0,2}\s*)?([A-D])\s*[\.\、\:：\)]\s*(?:\*{0,2}\s*)?(.+)$/i;
+
+function sanitizeTheaterOptions(raw) {
+  let text = String(raw || "").replace(/```[a-z]*/gi, "").replace(/```/g, "").trim();
+  if (!text) return THEATER_FALLBACK_OPTIONS.join("\n");
+  const marker = text.match(THEATER_OPT_MARKER);
+  let area = marker ? text.slice(marker.index + marker[0].length) : text;
+  area = area.replace(/([^\n])\s+([B-D])\s*[\.\、\:：\)]\s*/g, "$1\n$2. ");
+  const picks = [];
+  for (const rawLine of area.split(/\r?\n/)) {
+    const line = rawLine.trim().replace(/^\*{1,2}\s*|\s*\*{1,2}$/g, "").trim();
+    if (!line) continue;
+    const m = line.match(/^([A-D])\s*[\.\、\:：\)]\s*(.+)$/i);
+    if (m) {
+      const letter = m[1].toUpperCase();
+      if (letter === "ABCD"[picks.length]) picks.push(letter + ". " + m[2].trim());
+      else if (picks.length) break;
+      if (picks.length === 4) break;
+    } else if (picks.length) {
+      // 选项之后的任何游离文本一律截断，绝不拼进最后一个选项
+      break;
+    }
+  }
+  const out = picks.slice(0, 4);
+  while (out.length < 4) out.push(THEATER_FALLBACK_OPTIONS[out.length]);
+  return out.join("\n");
+}
+
+function splitTheaterStoryOptions(raw) {
+  let text = String(raw || "").replace(/```[a-z]*/gi, "").replace(/```/g, "").replace(/\r\n?/g, "\n").trim();
+  if (!text) return { story: "", options: "", title: "" };
+
+  const titleMatch = text.match(/[【\[]\s*小剧场标题\s*[:：]\s*(.+?)[】\]]/);
+  const title = titleMatch ? titleMatch[1].trim() : "";
+  text = text.replace(/[【\[]\s*小剧场标题\s*[:：]\s*(.+?)[】\]]/g, "").trim();
+
+  const optLineRe = THEATER_OPT_LINE_RE;
+  const splitInline = s => s.replace(/([^\n])\s+([B-D])\s*[\.\、\:：\)]\s*/g, "$1\n$2. ");
+
+  let head = text, zone = "";
+  const marker = text.match(THEATER_OPT_MARKER);
+  if (marker && typeof marker.index === "number") {
+    head = text.slice(0, marker.index).trim();
+    zone = splitInline(text.slice(marker.index + marker[0].length));
+  } else {
+    // ★ 无【选项】标记时，从末尾回溯定位最后一段以 A. 开头的连续选项行
+    const lines = text.split("\n");
+    let lastA = -1;
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const m = lines[i].match(optLineRe);
+      if (m && m[1].toUpperCase() === "A") { lastA = i; break; }
+    }
+    if (lastA > -1) {
+      head = lines.slice(0, lastA).join("\n").trim();
+      zone = splitInline(lines.slice(lastA).join("\n"));
+    }
+  }
+  if (!zone) return { story: text, options: "", title };
+
+  const zLines = zone.split("\n");
+  let lastOpt = -1;
+  zLines.forEach((l, i) => { if (optLineRe.test(l)) lastOpt = i; });
+  if (lastOpt < 0) return { story: text, options: "", title };
+
+  // 最后一个选项行之后的非选项内容（如 AI 自作主张追加的标题/说明）一律丢弃
+  const opts = [];
+  let cur = "";
+  for (let i = 0; i <= lastOpt; i++) {
+    const line = zLines[i].trim();
+    if (!line) continue;
+    const m = line.match(optLineRe);
+    if (m) {
+      if (cur) opts.push(cur);
+      cur = m[1].toUpperCase() + ". " + m[2].replace(/\*{1,2}/g, "").trim();
+    } else if (cur) {
+      // 选项之后的任何游离文本（如 AI 追加的台词/闲聊）一律丢弃，绝不拼进最后一个选项
+      break;
+    }
+  }
+  if (cur) opts.push(cur);
+  const letters = new Set(opts.map(o => o[0]));
+  if (opts.length < 2 || !letters.has("A")) return { story: text, options: "", title };
+  return { story: head.replace(/【剧情】/g, "").trim(), options: sanitizeTheaterOptions(opts.join("\n")), title };
+}
+/* ---- 正文清洗：杜绝选项正文重复、章节式【…】小标题和选项残句 ---- */
+function cleanTheaterStoryText(raw) {
+  const lines = String(raw || "")
+    .replace(/```[a-z]*/gi, "").replace(/```/g, "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/【\s*小剧场标题\s*[:：][^】]*】/g, "")
+    .replace(/【\s*剧情\s*】/g, "")
+    .replace(/【\s*小剧场完结\s*】/g, "")
+    .replace(THEATER_OPT_MARKER, "")
+    .split("\n");
+  const cleaned = lines.filter(line => {
+    const t = line.trim();
+    if (/^[【\[][^】\]]{1,24}[】\]]$/.test(t)) return false;
+    if (THEATER_OPT_LINE_RE.test(t)) return false;
+    return true;
+  });
+  return cleaned.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+/* ---- 统一解析 AI 返回：正文与选项永远同源、绝不互相重复 ---- */
+function parseTheaterResponse(raw) {
+  const text = String(raw || "").replace(/```[a-z]*/gi, "").replace(/```/g, "").replace(/\r\n?/g, "\n").trim();
+  const isFinished = /【\s*小剧场完结\s*】/.test(text);
+  const titleMatch = text.match(/【\s*小剧场标题\s*[:：]\s*(.+?)\s*】/);
+  const title = titleMatch ? titleMatch[1].trim() : "";
+  const withoutMeta = text
+    .replace(/【\s*小剧场标题\s*[:：]\s*.+?\s*】/g, "")
+    .replace(/【\s*小剧场完结\s*】/g, "")
+    .trim();
+  const split = splitTheaterStoryOptions(withoutMeta);
+  return {
+    story: cleanTheaterStoryText(split.story || withoutMeta),
+    options: sanitizeTheaterOptions(split.options || ""),
+    title,
+    isFinished
+  };
+}
+function ensureTheaterOptions(q) {
+  if (!q) return false;
+  const beforeStory = q.story || "";
+  const beforeOpts = q.options || "";
+  const fromOpts = splitTheaterStoryOptions(beforeOpts);
+  const fromStory = splitTheaterStoryOptions(beforeStory);
+  const opts = sanitizeTheaterOptions(fromOpts.options || fromStory.options || "");
+  q.story = cleanTheaterStoryText(fromStory.options ? fromStory.story : beforeStory);
+  q.options = opts;
+  return q.story !== beforeStory || q.options !== beforeOpts;
+}
+
+/* ============================================================
+   Theater · 推演命名（ⅡⅢⅣⅤⅥ…）与站外指令自适应拆分
+   ============================================================ */
+const THEATER_ROMAN = ["Ⅱ","Ⅲ","Ⅳ","Ⅴ","Ⅵ","Ⅶ","Ⅷ","Ⅸ","Ⅹ","Ⅺ","Ⅻ","ⅩⅢ","ⅩⅣ","ⅩⅤ"];
+function theaterBaseTitle(title) {
+  return String(title || "").replace(/[\s·]*[\u2160-\u217F]+$/u, "").trim() || "新剧场";
+}
+function nextTheaterTitle(base) {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem("sv_theaters") || "[]"); } catch (e) {}
+  const clean = theaterBaseTitle(base);
+  const used = new Set(list.map(x => x.title));
+  let max = used.has(clean) ? 1 : 0;
+  THEATER_ROMAN.forEach((r, i) => { if (used.has(clean + r)) max = Math.max(max, i + 2); });
+  const next = max + 1;
+  return next <= THEATER_ROMAN.length + 1
+    ? (clean + (THEATER_ROMAN[next - 2] || ""))
+    : (clean + "·" + next);
+}
+function parseExternalTheaterPrompt(raw, opts) {
+  const o = opts || {};
+  let profile = {};
+  try { profile = store.getProfile() || {}; } catch (e) {}
+  const playerName = String(o.playerName || profile.name || "玩家").trim() || "玩家";
+  const charName = String(o.charName || "char").trim() || "char";
+
+  let text = String(raw || "").trim();
+  const firstDollar = text.indexOf("$");
+  const lastDollar = text.lastIndexOf("$");
+  if (firstDollar > -1 && lastDollar > firstDollar) {
+    text = text.slice(firstDollar + 1, lastDollar).trim();
+  } else {
+    text = text.replace(/^\$+|\$+$/g, "").trim();
+  }
+  if (!text) return null;
+
+  // 分离「写作要求」
+  let body = text;
+  let rules = "";
+  const ruleMatch = text.match(/(?:^|\n)\s*写作要求\s*[:：]?\s*/);
+  if (ruleMatch && typeof ruleMatch.index === "number") {
+    body = text.slice(0, ruleMatch.index).trim();
+    rules = text.slice(ruleMatch.index + ruleMatch[0].length).trim();
+  }
+
+  // 提取「暂停主线 / 不计入主线」等站外运行说明，转入写作要求
+  const modeLines = [];
+  body = body.split("\n").map(line => {
+    const t = line.trim();
+    if (/^(暂停目前的主线剧情|不计入主线|暂停主线|独立番外)/.test(t)) {
+      modeLines.push(t);
+      return "";
+    }
+    return line;
+  }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+
+  const fill = s => String(s || "")
+    .replace(/\buser\b/gi, playerName)
+    .replace(/\bchar\b/gi, charName);
+  body = fill(body);
+  rules = fill(rules);
+  if (modeLines.length) {
+    const modeText = "【运行模式】" + fill(modeLines.join(" "));
+    rules = rules ? modeText + "\n" + rules : modeText;
+  }
+
+  // 按「问句密度」把长指令自适应拆成有层次的背景段落（兼容单换行与空行分段）
+  const lines = body.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const paras = [];
+  lines.forEach(line => {
+    const prev = paras[paras.length - 1];
+    if (prev && !/[。！？?!…"”』）)]$/.test(prev)) paras[paras.length - 1] = prev + "\n" + line;
+    else paras.push(line);
+  });
+  const hasQuestion = p => /[？?]/.test(p);
+  let qStart = -1, qEnd = -1;
+  paras.forEach((p, i) => {
+    if (hasQuestion(p)) { if (qStart < 0) qStart = i; qEnd = i; }
+  });
+  const sections = [];
+  const push = (label, arr) => { if (arr.length) sections.push(`【${label}】\n${arr.join("\n\n")}`); };
+  if (qStart < 0) {
+    const mid = Math.max(1, Math.ceil(paras.length / 2));
+    push("情境设定", paras.slice(0, mid));
+    push("剧情方向", paras.slice(mid));
+  } else {
+    push("情境与开场", paras.slice(0, qStart));
+    push("推演议题", paras.slice(qStart, qEnd + 1));
+    push("补充设定与后续", paras.slice(qEnd + 1));
+  }
+
+  const pov = detectTheaterPov(text) || "third";
+  return {
+    bg: sections.join("\n\n"),
+    rules,
+    pov,
+    title: nextTheaterTitle("站外推演 · " + charName),
+    playerName,
+    charName,
+    sections: sections.length,
+    hasRules: !!rules,
+    worldAdapt: "spiderverse"
+  };
+}
+
 console.log("Apps 已注册:", Object.keys(apps));
 
 function openApp(id) {
@@ -27993,6 +28532,7 @@ if (typeof window.peterProactiveCheck === "function") {
 }
 
 $("#backBtn").onclick=()=>{
+  if (document.querySelector(".th-setup-overlay, .th-external-overlay")) return;
   if (currentApp === "sidequest") { openApp("Spider_Terminal"); return; }
   if(currentApp&&apps[currentApp].onBack&&apps[currentApp].onBack()) return;
   if (currentApp === "theater") {
