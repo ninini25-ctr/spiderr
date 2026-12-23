@@ -2728,6 +2728,219 @@ input:checked + .slider { background-color: var(--accent-2); }
   border-bottom: 1px dashed color-mix(in srgb, var(--muted) 35%, transparent);
 }
 
+/* ============================================================
+   IA · 各 App 内开屏功能分流（居中卡片 + 精致转场动效）
+   ============================================================ */
+.route-screen {
+  position:relative; min-height:100%; flex:1;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:28px 20px 36px; overflow:hidden;
+  background:
+    radial-gradient(95% 55% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
+    radial-gradient(85% 52% at 50% 100%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 62%),
+    var(--bg);
+}
+.route-screen::before {
+  content:""; position:absolute; inset:0; pointer-events:none; opacity:.42;
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 40px, color-mix(in srgb, var(--text) 3%, transparent) 40px 41px),
+    repeating-linear-gradient(-45deg, transparent 0 40px, color-mix(in srgb, var(--text) 3%, transparent) 40px 41px);
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 76%);
+  mask-image: radial-gradient(circle at 50% 45%, #000 0%, transparent 76%);
+}
+.route-orb {
+  position:absolute; width:240px; height:240px; border-radius:50%; pointer-events:none;
+  background:radial-gradient(circle, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent 70%);
+  filter:blur(34px); animation:routeOrb 8s ease-in-out infinite alternate;
+}
+.route-head {
+  position:relative; z-index:1; width:100%; max-width:360px; text-align:center;
+  margin-bottom:24px; animation:routeHeadIn .46s var(--ease) both;
+}
+.route-eyebrow {
+  display:inline-flex; align-items:center; gap:7px; font-size:10px; font-weight:700;
+  letter-spacing:.22em; color:var(--accent-2);
+  padding:4px 12px; border-radius:var(--r-pill);
+  border:1px solid color-mix(in srgb, var(--accent-2) 30%, var(--line));
+  background:color-mix(in srgb, var(--accent-2) 10%, var(--panel));
+}
+.route-eyebrow::before, .route-eyebrow::after {
+  content:""; width:12px; height:1px; background:currentColor; opacity:.55;
+}
+.route-title { font-size:24px; font-weight:800; letter-spacing:-.02em; color:var(--text); margin:12px 0 6px; }
+.route-desc { font-size:12px; color:var(--muted); line-height:1.6; margin:0; }
+.route-grid {
+  position:relative; z-index:1; width:100%; max-width:360px;
+  display:flex; flex-direction:column; gap:12px;
+}
+.route-card {
+  --rc: var(--accent); position:relative; overflow:hidden; text-align:left;
+  min-height:96px; padding:14px 15px; border-radius:var(--r-lg);
+  border:1px solid color-mix(in srgb, var(--rc) 26%, var(--line));
+  background:linear-gradient(135deg, color-mix(in srgb, var(--rc) 11%, var(--panel)) 0%, var(--panel) 66%);
+  box-shadow:var(--sh-sm); color:var(--text); cursor:pointer;
+  display:flex; align-items:center; gap:13px;
+  animation:routeCardIn .44s var(--ease) both;
+  transition:transform var(--dur-2) var(--ease), border-color var(--dur-2), box-shadow var(--dur-2);
+}
+.route-card:nth-child(1){animation-delay:.06s; --rc:var(--accent);}
+.route-card:nth-child(2){animation-delay:.13s; --rc:var(--accent-2);}
+.route-card:nth-child(3){animation-delay:.20s; --rc:#9b6bff;}
+.route-card:nth-child(4){animation-delay:.27s; --rc:#e69a3a;}
+.route-card::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(115deg, transparent 28%, color-mix(in srgb, var(--rc) 15%, transparent) 50%, transparent 72%);
+  transform:translateX(-125%); transition:transform .62s var(--ease);
+}
+.route-card:hover { transform:translateY(-3px) scale(1.01); border-color:color-mix(in srgb, var(--rc) 55%, var(--line)); box-shadow:var(--sh-md); }
+.route-card:hover::after { transform:translateX(125%); }
+.route-card:active { transform:scale(.975); }
+.route-card-icon {
+  width:48px; height:48px; border-radius:15px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; font-size:22px;
+  background:color-mix(in srgb, var(--rc) 15%, var(--panel-2));
+  border:1px solid color-mix(in srgb, var(--rc) 28%, transparent);
+  color:var(--rc); box-shadow:inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent);
+}
+.route-card-body { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.route-card-title { font-size:15px; font-weight:750; letter-spacing:.01em; display:flex; align-items:center; gap:6px; }
+.route-card-sub { font-size:11px; color:var(--muted); line-height:1.45; }
+.route-card-chips { display:flex; flex-wrap:wrap; gap:4px; margin-top:3px; }
+.route-chip {
+  font-size:9.5px; padding:2px 7px; border-radius:var(--r-pill);
+  background:var(--panel-2); color:var(--muted); border:1px solid var(--line);
+}
+.route-card-arrow {
+  font-size:18px; color:var(--rc); opacity:.6; flex-shrink:0;
+  transition:transform var(--dur-2) var(--ease), opacity var(--dur-2);
+}
+.route-card:hover .route-card-arrow { transform:translateX(4px); opacity:1; }
+.route-foot {
+  position:relative; z-index:1; max-width:360px; width:100%; text-align:center;
+  padding-top:22px; font-size:10px; color:var(--muted); letter-spacing:.12em;
+}
+
+/* —— 功能页内紧凑切换条（含「‹ 分流」返回） —— */
+.route-nav {
+  position:sticky; top:0; z-index:12; flex-shrink:0; align-self:stretch;
+  display:flex; align-items:center; gap:6px; padding:8px 12px 10px;
+  background:var(--app-header-bg);
+  backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%);
+  border-bottom:1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  animation:routeHeadIn .3s var(--ease) both;
+}
+.route-nav-back {
+  flex-shrink:0; display:inline-flex; align-items:center; gap:2px;
+  padding:7px 10px; border-radius:var(--r-pill); cursor:pointer;
+  border:1px solid var(--line); background:var(--panel-2); color:var(--muted);
+  font-size:11px; font-weight:650; transition:all var(--dur-1) var(--ease);
+}
+.route-nav-back:hover { border-color:var(--accent-2); color:var(--accent-2); }
+.route-nav-track { position:relative; display:flex; flex:1; height:36px; gap:2px; }
+.route-nav-tab {
+  flex:1; min-width:0; padding:6px 3px; border:none; border-radius:var(--r-sm);
+  background:transparent; color:var(--muted); font-size:11.5px; font-weight:600;
+  cursor:pointer; display:flex; align-items:center; justify-content:center; gap:4px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  transition:color var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
+}
+.route-nav-tab:hover { color:var(--text); background:color-mix(in srgb, var(--panel-2) 70%, transparent); }
+.route-nav-tab.is-active { color:var(--text); background:color-mix(in srgb, var(--accent-2) 12%, var(--panel)); }
+.route-nav-indicator {
+  position:absolute; bottom:0; left:0; height:2px; border-radius:2px;
+  background:linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition:transform var(--dur-2) var(--ease); pointer-events:none;
+}
+.hub-pane { display:none; }
+.hub-pane.is-active { display:block; animation:hubPaneIn .28s var(--ease) both; }
+
+/* —— 每回合字数区间控件（美化版） —— */
+.wr-panel {
+  border:1px solid color-mix(in srgb, var(--accent-2) 28%, var(--line));
+  border-radius:var(--r-lg); padding:14px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 60%),
+    linear-gradient(160deg, var(--panel), var(--panel-2));
+  box-shadow:var(--sh-xs); position:relative; overflow:hidden;
+}
+.wr-panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.wr-panel-title { display:flex; align-items:center; gap:9px; min-width:0; }
+.wr-panel-ico {
+  width:32px; height:32px; border-radius:10px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center; font-size:15px;
+  background:color-mix(in srgb, var(--accent-2) 16%, var(--panel));
+  border:1px solid color-mix(in srgb, var(--accent-2) 26%, transparent);
+}
+.wr-panel-title b { display:block; font-size:13px; color:var(--text); }
+.wr-panel-title small { display:block; font-size:10px; color:var(--muted); margin-top:2px; }
+.wr-badge {
+  flex-shrink:0; font-size:10.5px; font-weight:750; padding:4px 9px; border-radius:var(--r-pill);
+  color:var(--accent-2); background:color-mix(in srgb, var(--accent-2) 13%, var(--panel));
+  border:1px solid color-mix(in srgb, var(--accent-2) 35%, transparent);
+  transition:transform var(--dur-1) var(--ease);
+}
+.wr-badge.pulse { transform:scale(1.08); }
+.wr-presets { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.wr-preset {
+  flex:1; min-width:72px; font-size:10.5px; padding:7px 4px; border-radius:var(--r-sm);
+  border:1px solid var(--line); background:var(--panel); color:var(--muted); cursor:pointer;
+  transition:all var(--dur-1) var(--ease);
+}
+.wr-preset:hover { color:var(--text); border-color:color-mix(in srgb, var(--accent-2) 45%, var(--line)); }
+.wr-preset.is-active {
+  border-color:var(--accent-2); background:color-mix(in srgb, var(--accent-2) 14%, var(--panel));
+  color:var(--accent-2); font-weight:750; box-shadow:0 0 0 1px color-mix(in srgb, var(--accent-2) 22%, transparent);
+}
+.wr-meter { height:6px; border-radius:6px; background:var(--panel); border:1px solid var(--line); overflow:hidden; margin:2px 0 10px; }
+.wr-meter-fill {
+  height:100%; border-radius:6px;
+  background:linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition:left .22s var(--ease), width .22s var(--ease);
+  box-shadow:0 0 10px color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+.wr-inputs { display:flex; gap:8px; align-items:center; }
+.wr-inputs input { flex:1; text-align:center; }
+.wr-note { font-size:11px; color:var(--muted); line-height:1.6; margin:8px 0 0; }
+
+/* —— 页面转场与内容微动效（仅 transform / opacity，合成层友好） —— */
+.screen.active { animation:screenIn .28s var(--ease) both; }
+@keyframes screenIn { from{opacity:0; transform:translate3d(14px,0,0) scale(.992);} to{opacity:1; transform:none;} }
+@keyframes routeHeadIn { from{opacity:0; transform:translate3d(0,-10px,0);} to{opacity:1; transform:none;} }
+@keyframes routeCardIn { from{opacity:0; transform:translate3d(0,18px,0) scale(.96);} to{opacity:1; transform:none;} }
+@keyframes routeOrb { from{transform:translate3d(-20px,-30px,0) scale(.92);} to{transform:translate3d(22px,30px,0) scale(1.12);} }
+@keyframes hubPaneIn { from{opacity:0; transform:translate3d(0,8px,0);} to{opacity:1; transform:none;} }
+@keyframes contentFadeIn { from{opacity:0; transform:translate3d(0,6px,0);} to{opacity:1; transform:none;} }
+#appBody > .card, #appBody > .th-wrap, #appBody > .dt-wrap > .card { animation:contentFadeIn .24s var(--ease) both; }
+#appTitle { transition:opacity var(--dur-1) var(--ease); }
+#backBtn:active { transform:scale(.88); }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.active, .route-head, .route-card, .route-nav, .hub-pane.is-active,
+  #appBody > .card, #appBody > .th-wrap, #appBody > .dt-wrap > .card { animation:none !important; }
+  .route-orb { animation:none !important; }
+  .route-card, .route-card::after, .route-card-arrow, .route-nav-tab, .route-nav-back,
+  .route-nav-indicator, .wr-meter-fill, .wr-badge, #appTitle { transition:none !important; }
+}
+
+/* ============================================================
+   UI · 统一矢量图标体系（替代全部装饰性系统 emoji 图案）
+   ============================================================ */
+.ui-ico {
+  display:inline-flex; align-items:center; justify-content:center;
+  width:1.12em; height:1.12em; vertical-align:-.16em; margin-right:.36em;
+  color:var(--ico-color, currentColor); flex-shrink:0; pointer-events:none;
+}
+.ui-ico svg { width:100%; height:100%; display:block; overflow:visible; }
+.ui-ico--solo { margin-right:0; vertical-align:middle; }
+.route-card-icon {
+  background:linear-gradient(145deg, color-mix(in srgb, var(--rc) 20%, var(--panel-2)), color-mix(in srgb, var(--rc) 8%, var(--panel-2)));
+  box-shadow:inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 5px 14px color-mix(in srgb, var(--rc) 16%, transparent);
+}
+.route-card-icon .ui-ico { width:27px; height:27px; }
+.route-card-icon svg { filter:drop-shadow(0 2px 6px color-mix(in srgb, var(--rc) 28%, transparent)); }
+.route-nav-tab .ui-ico { width:14px; height:14px; margin-right:2px; vertical-align:-.14em; }
+.wr-panel-ico .ui-ico { width:18px; height:18px; }
+.app-icon > span .ui-ico { width:28px; height:28px; }
 </style>
 </head>
 <body>
@@ -2823,7 +3036,7 @@ input:checked + .slider { background-color: var(--accent-2); }
 <div class="desktop-watermark">@nini</div>
 <button id="desktopEditBtn" title="编辑桌面" style="position:absolute;top:52px;right:14px;z-index:5;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:50%;width:30px;height:30px;font-size:13px;cursor:pointer;backdrop-filter:blur(12px);"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
   </div>
-  <div id="appView" class="screen">
+<div id="appView" class="screen">
     <header class="app-header">
       <button id="backBtn" class="back-btn">‹</button>
       <h1 id="appTitle">应用</h1>
@@ -8403,6 +8616,7 @@ window.advanceTheater = async (id, choice) => {
   const list = JSON.parse(localStorage.getItem("sv_theaters") || "[]");
   const q = list.find(x => x.id === id);
   if (!q || q.closed) return toast("该小剧场已完结");
+  const wr = { min: q.wordMin || getTheaterWordRange().min, max: q.wordMax || getTheaterWordRange().max };
 
   q.history = q.history || [];
   q.history.push({ story: q.story, choice: choice });
@@ -8466,6 +8680,7 @@ ${(q.story || "").slice(0, 800)}
 
 【玩家本轮选择】
 ${choice}
+${theaterWordRule(wr)}
 
 【核心要求 · 铁律 · 违反即失败】
 1. **剧情连贯性**：必须严格承接上一轮结尾和玩家选择，不能跳戏。
@@ -8544,6 +8759,7 @@ ${(q.story || "").slice(0, 800)}
 
 【玩家选择】
 ${choice}
+${theaterWordRule(wr)}
 
 【核心要求 · 铁律】
 1. **剧情连贯性**：每一回合必须承接上一回合的结尾，不能跳戏。
@@ -9390,12 +9606,30 @@ Appearance: {
 };
     const prompts = cfg.prompts || defaultPrompts;
 
-    body.innerHTML = `<div style="padding:14px">
+    body.innerHTML = `
+      <section class="hub-pane" data-pane="theme" style="padding:14px">
+      <div class="card">
+        <h3>🌗 主题模式</h3>
+        <div class="field">
+          <label>明暗模式</label>
+          <select id="s_theme">
+            <option value="dark" ${localStorage.getItem("sv_theme") === "dark" || !localStorage.getItem("sv_theme") ? "selected" : ""}>黑版 (黑底白字)</option>
+            <option value="light" ${localStorage.getItem("sv_theme") === "light" ? "selected" : ""}>白版 (白底黑字)</option>
+          </select>
+        </div>
+        <button class="btn" id="saveTheme">应用外观</button>
+      </div>
       <div class="card">
         <h3>🎨 主题预设</h3>
         <p style="font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.6;">一键切换整体配色（会覆盖下方「自定义 CSS」）。</p >
         <div id="themePresetGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;"></div>
         <button class="btn ghost" id="themeResetBtn" style="margin-top:10px;font-size:12px;">↩️ 恢复默认（清空主题 CSS）</button>
+      </div>
+      <div class="card">
+        <h3>📝 自定义 CSS 主题</h3>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">输入 CSS 代码，例如修改主题色：<code>:root { --accent: #ff00ff; }</code></p >
+        <textarea id="ap_css" rows="5" style="font-family:monospace;font-size:12px;width:100%;box-sizing:border-box;" placeholder=":root { --accent: #ff00ff; }">${esc(cfg.customCss || "")}</textarea>
+        <button class="btn" id="save_css" style="margin-top:8px;">应用 CSS</button>
       </div>
       <div class="card">
   <h3>🖼️ 桌面壁纸</h3>
@@ -9437,6 +9671,13 @@ Appearance: {
   <button class="btn ghost" id="clear_font" style="font-size:12px;">恢复默认字体</button>
 </div>
 
+      </section>
+      <section class="hub-pane" data-pane="assets" style="padding:14px">
+      <div class="card">
+        <h3>🖥️ 桌面图标排布</h3>
+        <p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.6;">调整主桌面应用图标的显示与顺序。</p>
+        <button type="button" class="btn ghost" id="ap_desktop_layout_btn">✏️ 编辑桌面图标</button>
+      </div>
       <div class="card">
   <h3>👤 用户头像</h3>
   <div class="row" style="gap:12px;align-items:center;">
@@ -9489,13 +9730,8 @@ Appearance: {
 `).join("")}
       </div>
 
-      <div class="card">
-        <h3>📝 自定义 CSS 主题</h3>
-        <p style="font-size:12px;color:var(--muted);margin:0 0 8px;">输入 CSS 代码，例如修改主题色：<code>:root { --accent: #ff00ff; }</code></p >
-        <textarea id="ap_css" rows="5" style="font-family:monospace;font-size:12px;width:100%;box-sizing:border-box;" placeholder=":root { --accent: #ff00ff; }">${esc(cfg.customCss || "")}</textarea>
-        <button class="btn" id="save_css" style="margin-top:8px;">应用 CSS</button>
-      </div>
-
+      </section>
+      <section class="hub-pane" data-pane="prompts" style="padding:14px">
       <div class="card">
         <h3>🎨 生图提示词 (Prompt)</h3>
         <p style="font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.6;">
@@ -9537,7 +9773,23 @@ Appearance: {
           <button class="btn ghost" id="reset_prompts" style="flex:1;">🔄 恢复默认</button>
         </div>
       </div>
-    </div>`;
+      </section>`;
+
+    HubUI.mount(body, "Appearance");
+    const themeSel = body.querySelector("#s_theme");
+    if (themeSel) {
+      body.querySelector("#saveTheme").onclick = () => {
+        const t = themeSel.value;
+        localStorage.setItem("sv_theme", t);
+        if (t === "light") document.body.classList.add("theme-light");
+        else document.body.classList.remove("theme-light");
+        toast("外观已切换");
+      };
+    }
+    const layoutBtn = body.querySelector("#ap_desktop_layout_btn");
+    if (layoutBtn) layoutBtn.onclick = () => {
+      if (typeof showDesktopEditor === "function") showDesktopEditor();
+    };
 
     // ============================================================
 // 🖼️ 壁纸：按钮显式触发 + onchange 保存
@@ -9851,17 +10103,8 @@ body.theme-light{--bg:#f4f0fb;--panel:#ffffff;--panel-2:#e9e1f7;--text:#281a3a;-
     render(body) {
       const cfg = store.getConfig();
       const p = store.getProfile();
-      body.innerHTML = `<div style="padding:14px">
-<div class="card"><h3>界面外观</h3>
-          <div class="field">
-            <label>主题模式</label>
-            <select id="s_theme">
-              <option value="dark" ${localStorage.getItem("sv_theme") === "dark" || !localStorage.getItem("sv_theme") ? "selected" : ""}>黑版 (黑底白字)</option>
-              <option value="light" ${localStorage.getItem("sv_theme") === "light" ? "selected" : ""}>白版 (白底黑字)</option>
-            </select>
-          </div>
-          <button class="btn" id="saveTheme">应用外观</button>
-        </div>
+      body.innerHTML = `
+      <section class="hub-pane" data-pane="profile" style="padding:14px">
 <div class="card"><h3>📏 世界线剧情字数</h3>
   <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">控制每回合主线剧情的生成长度。短=节奏快，长=细节多。</p >
   <div class="row" style="gap:6px;align-items:center;">
@@ -10001,6 +10244,8 @@ body.theme-light{--bg:#f4f0fb;--panel:#ffffff;--panel-2:#e9e1f7;--text:#281a3a;-
   </div>
 </div>       
 
+      </section>
+      <section class="hub-pane" data-pane="ai" style="padding:14px">
  <div class="card">
           <h3>文本 AI 接入</h3>
           <!-- ★ 分栏：长剧情 / 社交软件 -->
@@ -10065,6 +10310,8 @@ body.theme-light{--bg:#f4f0fb;--panel:#ffffff;--panel-2:#e9e1f7;--text:#281a3a;-
             </div>
           </div>
         </div>
+      </section>
+      <section class="hub-pane" data-pane="rules" style="padding:14px">
 <div class="card">
   <h3>🧠 括号干预指令</h3>
   <p style="font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.6;">
@@ -10180,7 +10427,8 @@ body.theme-light{--bg:#f4f0fb;--panel:#ffffff;--panel-2:#e9e1f7;--text:#281a3a;-
     <button class="btn ghost" id="unlockPeterBtn" style="flex:1;font-size:13px;color:#4caf50;border-color:#4caf50;">🔓 手动解锁彼得聊天</button>
   </div>
 </div>
-      </div>`;
+      </section>`;
+      HubUI.mount(body, "settings");
       // ============================================================
       // 📖💬 文本 AI 双分栏面板（长剧情 / 社交软件）
       //   - 用旧 id，renderTextApiPanel("story") 先填充 panel，
@@ -10456,7 +10704,6 @@ body.theme-light{--bg:#f4f0fb;--panel:#ffffff;--panel-2:#e9e1f7;--text:#281a3a;-
       body.querySelectorAll(".api-tab-btn").forEach(btn => {
         btn.onclick = () => renderTextApiPanel(btn.dataset.tab);
       });
-const themeSel = body.querySelector("#s_theme");
 // 👁️ API Key 显示/隐藏切换
       const cKeyInput = body.querySelector("#c_key");
       const cKeyToggle = body.querySelector("#c_key_toggle");
@@ -10507,14 +10754,6 @@ if (feedBtn) {
     overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
   };
 }
-
-      body.querySelector("#saveTheme").onclick = () => {
-        const t = themeSel.value;
-        localStorage.setItem("sv_theme", t);
-        if(t === "light") document.body.classList.add("theme-light");
-        else document.body.classList.remove("theme-light");
-        toast("外观已切换");
-      };
 
       body.querySelector("#savePov").onclick = () => {
         const st = store.getState();
@@ -18802,7 +19041,7 @@ body.querySelector("#genMapBtn").onclick = renderMap;
 Theater: {
   title: "小剧场",
 
-  async render(body) {
+  async render(body, forcedKey) {
     const list = JSON.parse(localStorage.getItem("sv_theaters") || "[]");
     const active = list.find(x => !x.closed);
 
@@ -18816,86 +19055,158 @@ Theater: {
     }
 
     const universes = WORLD.parallelUniverses || [];
+    const activeHint = active ? `
+      <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-color:color-mix(in srgb, var(--accent-2) 32%, var(--line));">
+        <div style="min-width:0;">
+          <div style="font-size:10px;font-weight:700;color:var(--accent-2);letter-spacing:.06em;">▶ 进行中</div>
+          <div style="font-size:13px;font-weight:700;color:var(--text);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(active.title)}</div>
+        </div>
+        <button type="button" class="btn ghost" id="goActiveHistoryBtn" style="width:auto;flex-shrink:0;font-size:11px;padding:6px 10px;margin:0;">去继续 ›</button>
+      </div>` : "";
 
     body.innerHTML = `
       <div class="th-wrap">
-        <div class="th-header">
-          <div class="th-title">🎭 平行宇宙剧场</div>
-          <div class="th-subtitle">选择宇宙，开启一段独立剧情</div>
-        </div>
-
-        ${active ? `
-          <div class="th-active-banner">
-            <div class="th-active-info">
-              <div class="th-active-label">▶ 正在进行</div>
-              <div class="th-active-title">${esc(active.title)}</div>
-              <div class="th-active-meta">${esc(active.date)} · ${active.closed ? "已完结" : "进行中"}</div>
-            </div>
-            <button class="th-active-btn" id="openActiveBtn">继续</button>
+        <!-- 官方剧场 -->
+        <section class="hub-pane" data-pane="official">
+          <div class="th-header">
+            <div class="th-title">🌌 官方剧场</div>
+            <div class="th-subtitle">走进已设定的平行宇宙，开启一段独立剧情</div>
           </div>
-        ` : ""}
+          ${activeHint}
 
-<!-- 🌌 多元宇宙穿越 -->
-        ${(function() {
-          const finishedUniverses = list.filter(x => x.closed && x.universe);
-          const uniqueUniverseKeys = [...new Set(finishedUniverses.map(x => x.universe))];
-          if (uniqueUniverseKeys.length < 2) return "";
-          return `
-            <div class="th-section-title">🌌 多元宇宙穿越</div>
-            <div class="th-universe-grid" id="multiverseGrid">
-              <button class="th-universe-card" id="startMultiverseBtn" style="--u-color:#8a2be2;padding:16px;text-align:left;border:none;cursor:pointer;width:100%;">
-                <div class="th-universe-tag" style="color:#8a2be2;background:rgba(138,43,226,.15);">CROSSOVER</div>
-                <div class="th-universe-title">跨宇宙相遇</div>
-                <div class="th-universe-year">从 ${uniqueUniverseKeys.length} 个已完结宇宙中挑两个</div>
-                <div class="th-universe-desc">彼得 A 遇到彼得 B。世界线会撞在一起，产生一个全新的平行宇宙故事。</div>
-                <div class="th-universe-arrow" style="opacity:1;color:#8a2be2;">→</div>
-              </button>
+          ${(function() {
+            const finishedUniverses = list.filter(x => x.closed && x.universe);
+            const uniqueUniverseKeys = [...new Set(finishedUniverses.map(x => x.universe))];
+            if (uniqueUniverseKeys.length < 2) return "";
+            return `
+              <div class="th-section-title">✨ 多元宇宙穿越</div>
+              <div class="th-universe-grid" id="multiverseGrid">
+                <button class="th-universe-card" id="startMultiverseBtn" style="--u-color:#8a2be2;padding:16px;text-align:left;border:none;cursor:pointer;width:100%;">
+                  <div class="th-universe-tag" style="color:#8a2be2;background:rgba(138,43,226,.15);">CROSSOVER</div>
+                  <div class="th-universe-title">跨宇宙相遇</div>
+                  <div class="th-universe-year">从 ${uniqueUniverseKeys.length} 个已完结宇宙中挑两个</div>
+                  <div class="th-universe-desc">彼得 A 遇到彼得 B。世界线会撞在一起，产生一个全新的平行宇宙故事。</div>
+                  <div class="th-universe-arrow" style="opacity:1;color:#8a2be2;">→</div>
+                </button>
+              </div>
+            `;
+          })()}
+
+          <div class="th-section-title">🌌 官方宇宙</div>
+          <div class="th-universe-grid">
+            ${universes.map(u => `
+              <div class="th-universe-card" data-key="${u.key}" style="--u-color:${u.color};">
+                <div class="th-universe-tag">${esc(u.tag)}</div>
+                <div class="th-universe-title">${esc(u.title)}</div>
+                <div class="th-universe-year">${esc(u.year)}</div>
+                <div class="th-universe-desc">${esc(u.desc)}</div>
+                <div class="th-universe-arrow">→</div>
+              </div>
+            `).join("")}
+          </div>
+
+          <div class="th-section-title">⚙️ 官方剧场自定义</div>
+          <div class="card">
+            <p class="wr-note" style="margin:0 0 10px;">仅作用于官方宇宙与跨宇宙剧场的开场和每回合续写；已在进行的剧场保留各自创建时的设定。</p>
+            ${theaterWordPickerHtml("thOff", "official", {
+              title: "官方剧场 · 每回合字数区间",
+              subtitle: "选择预设或输入自定义范围，官方剧场生成时生效",
+              note: "保存后，点击上方任一官方宇宙即可按此区间开启剧情。"
+            })}
+            <button type="button" class="btn" id="thOffSave" style="margin-top:12px;">💾 保存官方剧场字数区间</button>
+          </div>
+        </section>
+
+        <!-- 新剧场 -->
+        <section class="hub-pane" data-pane="new">
+          <div class="th-header">
+            <div class="th-title">✏️ 新剧场</div>
+            <div class="th-subtitle">从零搭建背景与身份，写一段只属于你的故事</div>
+          </div>
+          ${activeHint}
+
+          <div class="card" style="background:linear-gradient(145deg, color-mix(in srgb, var(--accent) 12%, var(--panel)), var(--panel));">
+            <div style="font-size:11px;color:var(--accent);font-weight:700;letter-spacing:.16em;">CUSTOM THEATER</div>
+            <div style="font-size:16px;font-weight:750;color:var(--text);margin:6px 0;">✨ 创建自定义小剧场</div>
+            <p style="font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.65;">自由设定背景、身份、叙事人称与氛围，生成一段与主线无关的独立剧情。</p>
+            <button class="th-custom-btn" id="startCustomBtn" ${active ? "disabled" : ""}>
+              <span class="th-custom-icon">+</span>
+              <span>开始创建新剧场</span>
+            </button>
+          </div>
+
+          <div class="th-section-title">⚙️ 新剧场自定义</div>
+          <div class="card">
+            <p class="wr-note" style="margin:0 0 10px;">仅作用于接下来新建的自定义剧场；开场与后续每轮续写都按此字数区间生成。</p>
+            ${theaterWordPickerHtml("thNew", "new", {
+              title: "新剧场 · 每回合字数区间",
+              subtitle: "选择预设或输入自定义范围，新建剧场时生效",
+              note: "保存后，点击上方「开始创建新剧场」即可沿用此设定。"
+            })}
+            <button type="button" class="btn" id="thNewSave" style="margin-top:12px;">💾 保存新剧场字数区间</button>
+          </div>
+        </section>
+
+        <!-- 历史剧场 -->
+        <section class="hub-pane" data-pane="history">
+          <div class="th-header">
+            <div class="th-title">📜 历史剧场</div>
+            <div class="th-subtitle">共 ${list.length} 个剧场 · 继续、回顾或删除</div>
+          </div>
+
+          ${active ? `
+            <div class="th-active-banner">
+              <div class="th-active-info">
+                <div class="th-active-label">▶ 正在进行</div>
+                <div class="th-active-title">${esc(active.title)}</div>
+                <div class="th-active-meta">${esc(active.date)} · ${active.closed ? "已完结" : "进行中"}</div>
+              </div>
+              <button class="th-active-btn" id="openActiveBtn">继续</button>
             </div>
-          `;
-        })()}
+          ` : ""}
 
-        <div class="th-section-title">🌌 官方宇宙</div>
-        <div class="th-universe-grid">
-          ${universes.map(u => `
-            <div class="th-universe-card" data-key="${u.key}" style="--u-color:${u.color};">
-              <div class="th-universe-tag">${esc(u.tag)}</div>
-              <div class="th-universe-title">${esc(u.title)}</div>
-              <div class="th-universe-year">${esc(u.year)}</div>
-              <div class="th-universe-desc">${esc(u.desc)}</div>
-              <div class="th-universe-arrow">→</div>
-            </div>
-          `).join("")}
-        </div>
-
-        <div class="th-section-title">✏️ 自定义宇宙</div>
-        <button class="th-custom-btn" id="startCustomBtn" ${active ? "disabled" : ""}>
-          <span class="th-custom-icon">+</span>
-          <span>创建自定义小剧场</span>
-        </button>
-
-        <div class="th-section-title">📜 历史剧场（${list.length}）</div>
-        <div class="th-history-list">
-          ${list.length ? list.map(q => `
-            <div class="th-history-item" data-id="${esc(q.id)}">
-              <div class="th-history-info">
-                <div class="th-history-title">
-                  ${esc(q.title)}
-                  ${q.closed ? `<span style="display:inline-block;margin-left:6px;font-size:10px;font-weight:600;color:#4caf50;background:rgba(76,175,80,.15);padding:1px 7px;border-radius:8px;vertical-align:middle;">✅ 完结</span>` : `<span style="display:inline-block;margin-left:6px;font-size:10px;font-weight:600;color:var(--accent-2);background:rgba(45,107,255,.15);padding:1px 7px;border-radius:8px;vertical-align:middle;">▶ 进行中</span>`}
+          <div class="th-history-list">
+            ${list.length ? list.map(q => `
+              <div class="th-history-item" data-id="${esc(q.id)}">
+                <div class="th-history-info">
+                  <div class="th-history-title">
+                    ${esc(q.title)}
+                    ${q.closed ? `<span style="display:inline-block;margin-left:6px;font-size:10px;font-weight:600;color:#4caf50;background:rgba(76,175,80,.15);padding:1px 7px;border-radius:8px;vertical-align:middle;">✅ 完结</span>` : `<span style="display:inline-block;margin-left:6px;font-size:10px;font-weight:600;color:var(--accent-2);background:rgba(45,107,255,.15);padding:1px 7px;border-radius:8px;vertical-align:middle;">▶ 进行中</span>`}
+                  </div>
+                  <div class="th-history-meta">${esc(q.date)} · 已推进 ${(q.history||[]).length} 轮</div>
                 </div>
-                <div class="th-history-meta">${esc(q.date)} · 已推进 ${(q.history||[]).length} 轮</div>
+                <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
+                  ${q.closed
+                    ? `<button class="th-history-review" data-review="${esc(q.id)}" style="background:rgba(76,175,80,.12);color:#4caf50;border:1px solid #4caf50;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">📖 回顾</button>`
+                    : `<button class="th-history-continue" data-continue="${esc(q.id)}" style="background:var(--accent-2);color:#fff;border:none;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">▶ 继续</button>`}
+                  <button class="th-history-del" data-del="${esc(q.id)}" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;padding:2px;">✕</button>
+                </div>
               </div>
-              <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
-                ${q.closed
-                  ? `<button class="th-history-review" data-review="${esc(q.id)}" style="background:rgba(76,175,80,.12);color:#4caf50;border:1px solid #4caf50;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">📖 回顾</button>`
-                  : `<button class="th-history-continue" data-continue="${esc(q.id)}" style="background:var(--accent-2);color:#fff;border:none;border-radius:8px;padding:4px 10px;font-size:11px;font-weight:600;cursor:pointer;">▶ 继续</button>`}
-                <button class="th-history-del" data-del="${esc(q.id)}" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;padding:2px;">✕</button>
-              </div>
-            </div>
-          `).join("") : `<div class="th-empty">还没有历史剧场</div>`}
-        </div>
+            `).join("") : `<div class="th-empty">还没有历史剧场</div>`}
+          </div>
+        </section>
       </div>`;
 
+    const offPane = body.querySelector('[data-pane="official"]');
+    const readOff = bindTheaterWordPicker(offPane, "thOff", "official");
+    offPane.querySelector("#thOffSave").onclick = () => {
+      const r = readOff();
+      toast(`官方剧场字数已保存：${r.min}-${r.max} 字`);
+    };
+
+    const newPane = body.querySelector('[data-pane="new"]');
+    const readNew = bindTheaterWordPicker(newPane, "thNew", "new");
+    newPane.querySelector("#thNewSave").onclick = () => {
+      const r = readNew();
+      toast(`新剧场字数已保存：${r.min}-${r.max} 字`);
+    };
+
+    HubUI.mount(body, "Theater");
     $("#appSettingsBtn").style.display = "none";
+
+    body.querySelectorAll("#goActiveHistoryBtn").forEach(b => {
+      b.onclick = () => AppRouter.enter("Theater", "history");
+    });
 
     // 打开进行中
     if (active) {
@@ -18978,7 +19289,8 @@ Theater: {
     defaultBg: `【宇宙背景】${u.background}\n【宇宙规则】${u.rules}`,
     defaultIdentity: "同学",
     defaultTone: "自由",
-    onGenerate: async ({ bg, identity, tone, pov, userName }) => {
+    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax }) => {
+      const wr = { min: wordMin, max: wordMax };
       body.innerHTML = `<div class="loader"><div class="spin"></div>正在开启「${esc(u.title)}」...</div>`;
       const sNow = store.getState();
       const date = `${sNow.gameYear}年${sNow.gameMonth}月${sNow.gameDay}日`;
@@ -19012,7 +19324,7 @@ ${bg}
 5. 剧情只写到"玩家面临选择"的位置。
 
 【要求】
-1. 写一段开场剧情，600~900 字。
+1. ${theaterWordRule(wr)}
 2. 剧情要体现这个宇宙的独特性（时代、氛围、视觉）。
 3. 结尾必须用【选项】列出 A. B. C. D.，每个选项各占一行。
 4. 最后一行：【小剧场标题: 不超过8个字】
@@ -19046,7 +19358,9 @@ ${bg}
         closed: false,
         createdAt: Date.now(),
         openingStory: storyText,
-        openingOptions: optionsText
+        openingOptions: optionsText,
+        wordMin: wr.min,
+        wordMax: wr.max
       };
 
       const all = JSON.parse(localStorage.getItem("sv_theaters") || "[]");
@@ -19174,7 +19488,8 @@ ${bg}
     defaultBg: `【宇宙 A】${uA.title}（${uA.year}）\n背景：${uA.background}\n规则：${uA.rules}\n\n【宇宙 B】${uB.title}（${uB.year}）\n背景：${uB.background}\n规则：${uB.rules}`,
     defaultIdentity: "跨宇宙见证者",
     defaultTone: "自由",
-    onGenerate: async ({ bg, identity, tone, pov, userName }) => {
+    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax }) => {
+      const wr = { min: wordMin, max: wordMax };
       body.innerHTML = `<div class="loader"><div class="spin"></div>正在撕裂多元宇宙...</div>`;
 
       const sNow = store.getState();
@@ -19219,7 +19534,7 @@ ${bg}
 4. 本剧场是一个**独立小剧场**，与 MCU 主线无关。**不超过 20 回合**。
 
 【开场要求】
-1. 写一段 800-1200 字的开场剧情。
+1. ${theaterWordRule(wr)}
 2. 必须包含：撞在一起的那一瞬间（感官描写）、两个彼得第一次对视与第一句话、一个具体的危机/谜题（让玩家必须做选择）。
 3. 结尾必须用【选项】列出 A. B. C. D.，每个选项各占一行。
 4. 最后一行：【小剧场标题: 不超过8个字】
@@ -19256,6 +19571,8 @@ ${bg}
         createdAt: Date.now(),
         openingStory: storyText,
         openingOptions: optionsText,
+        wordMin: wr.min,
+        wordMax: wr.max,
         maxTurns: 20
       };
 
@@ -19281,7 +19598,7 @@ ${bg}
 //     defaultTone: string,
 //     title: string,        // 弹窗标题
 //     subtitle: string,     // 副标题
-//     onGenerate: async ({ bg, identity, tone, pov, userName }) => void
+//     onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax }) => void
 //   }
 // ============================================================
 showTheaterSetupForm(config) {
@@ -19298,6 +19615,7 @@ showTheaterSetupForm(config) {
     subtitle = "CUSTOM THEATER",
     onGenerate
   } = config || {};
+  const wordScope = (mode === "universe" || mode === "multiverse") ? "official" : "new";
 
   // ===== 遮罩 =====
   const overlay = document.createElement("div");
@@ -19421,6 +19739,18 @@ showTheaterSetupForm(config) {
         <option value="自由" ${(!defaultTone || defaultTone === "自由" || defaultTone === "多元宇宙") ? "selected" : ""}>自由发挥</option>
       </select>
     </div>
+
+    <!-- 每回合字数区间 -->
+    <div style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);">
+      <label style="font-size:12px;color:var(--text);font-weight:600;display:block;margin-bottom:6px;">
+        每回合字数区间
+        <span style="font-size:11px;color:var(--muted);font-weight:400;">（开场与后续续写均生效）</span>
+      </label>
+      ${theaterWordPickerHtml("thSetup", wordScope, {
+        title: "每回合字数区间",
+        subtitle: wordScope === "official" ? "官方剧场自定义 · 开场与续写均生效" : "新剧场自定义 · 开场与续写均生效"
+      })}
+    </div>
   `;
 
   // ===== 底部 =====
@@ -19456,6 +19786,8 @@ showTheaterSetupForm(config) {
     bgCount.textContent = bgInput.value.length;
   });
 
+  const readWordRange = bindTheaterWordPicker(bodyEl, "thSetup", wordScope);
+
   const close = () => overlay.remove();
   overlay.addEventListener("click", (e) => { if (e.target === overlay) close(); });
   footer.querySelector("#th_cancel").onclick = close;
@@ -19466,6 +19798,7 @@ showTheaterSetupForm(config) {
     const identity = bodyEl.querySelector("#th_identity").value.trim();
     const tone = bodyEl.querySelector("#th_tone").value;
     const userName = bodyEl.querySelector("#th_name").value.trim() || profile.name || "玩家";
+    const wordRange = readWordRange();
 
     if (!bg) return toast("请填写背景设定");
     if (!identity) return toast("请填写你的身份");
@@ -19473,7 +19806,7 @@ showTheaterSetupForm(config) {
 
     close();
     try {
-      await onGenerate({ bg, identity, tone, pov: selectedPov, userName });
+      await onGenerate({ bg, identity, tone, pov: selectedPov, userName, wordMin: wordRange.min, wordMax: wordRange.max });
     } catch (e) {
       toast("生成失败：" + e.message);
     }
@@ -19489,7 +19822,8 @@ showTheaterSetupForm(config) {
     defaultBg: "",
     defaultIdentity: store.getProfile().identity || "同学",
     defaultTone: "自由",
-    onGenerate: async ({ bg, identity, tone, pov, userName }) => {
+    onGenerate: async ({ bg, identity, tone, pov, userName, wordMin, wordMax }) => {
+      const wr = { min: wordMin, max: wordMax };
       body.innerHTML = `<div class="loader"><div class="spin"></div>生成开场中...</div>`;
       const sNow = store.getState();
       const date = `${sNow.gameYear}年${sNow.gameMonth}月${sNow.gameDay}日`;
@@ -19518,7 +19852,7 @@ ${povRule}
 4. 不替玩家说话。
 
 【要求】
-1. 写一段围绕玩家视角的开场剧情，500~900 字。
+1. ${theaterWordRule(wr)}（围绕玩家视角写开场剧情）
 2. 结尾必须用【选项】列出 A. B. C. D.，每个选项各占一行。
 3. 最后一行：【小剧场标题: 不超过8个字】
 
@@ -19547,7 +19881,9 @@ ${povRule}
         closed: false,
         createdAt: Date.now(),
         openingStory: storyText,
-        openingOptions: optionsText
+        openingOptions: optionsText,
+        wordMin: wr.min,
+        wordMax: wr.max
       };
 
       const all = JSON.parse(localStorage.getItem("sv_theaters") || "[]");
@@ -19586,10 +19922,9 @@ ${povRule}
     sb.textContent = "‹ 返回列表";
     sb.onclick = () => {
       currentApp = "Theater";
-      $("#appTitle").textContent = "小剧场";
       sb.style.display = "none";
       sb.onclick = null;
-      apps.Theater.render($("#appBody"));
+      AppRouter.enter("Theater", (window.__appRoute && window.__appRoute.key) || "history");
     };
     this.renderQuest($("#appBody"), q);
   },
@@ -19948,10 +20283,9 @@ if (closedReviewBtn) {
     sb.textContent = "‹ 返回列表";
     sb.onclick = () => {
       currentApp = "Theater";
-      $("#appTitle").textContent = "小剧场";
       sb.style.display = "none";
       sb.onclick = null;
-      apps.Theater.render($("#appBody"));
+      AppRouter.enter("Theater", (window.__appRoute && window.__appRoute.key) || "history");
     };
 
     const body = $("#appBody");
@@ -20397,7 +20731,7 @@ ${buildMjRelationToPlayer().block}
 7. MJ 的开场第一句话，必须体现"她认识你们，认识很久了"——而不是"我们好像在哪见过"。
 
 【输出格式】
-写一段开头剧情，600-900 字。
+${theaterWordRule()}（写一段开头剧情）
 - 场景描写要具体（灯光、桌椅、声音）
 - MJ 的台词用 *"English"*（中文翻译）格式
 - 结尾用【选项】列出 A. B. C. D. 四个玩家的回应方向
@@ -20431,7 +20765,9 @@ ${buildMjRelationToPlayer().block}
         closed: false,
         createdAt: Date.now(),
         openingStory: storyText,
-        openingOptions: optionsText
+        openingOptions: optionsText,
+        wordMin: getTheaterWordRange().min,
+        wordMax: getTheaterWordRange().max
       };
 
       const all = JSON.parse(localStorage.getItem("sv_theaters") || "[]");
@@ -25365,6 +25701,7 @@ onBack() {
     body.innerHTML = `
       <div class="dt-wrap">
         ${ongoingBanner}
+        <section class="hub-pane" data-pane="plan">
                 <div class="dt-hero">
           <div class="dt-hero-label">DINNER & DATE</div>
           <div class="dt-hero-title">约饭</div>
@@ -25389,17 +25726,20 @@ onBack() {
         <div class="dt-people" id="dtPeople"></div>
 
         <button class="dt-start" id="dtStartBtn" disabled>请选择城市、地点和至少一人</button>
-
-                ${history.length ? `
+        </section>
+        <section class="hub-pane" data-pane="history">
           <div class="dt-sec">📁 过往的约会（${history.length}）</div>
+          ${history.length ? `
           <div id="dtHistTags" style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;-webkit-overflow-scrolling:touch;"></div>
           <div id="dtHist" role="radiogroup" aria-label="选择一场要导出的约会"></div>
           <div class="dt-exp-bar">
             <span class="dt-exp-bar-label" id="dtExpLabel" aria-live="polite">尚未选择约会，点选一场后可导出</span>
             <button type="button" class="dt-exp-btn" id="dtExpBtn" aria-label="导出所选约会" disabled>📥 导出所选约会</button>
           </div>
-        ` : ""}
+        ` : `<div style="text-align:center;color:var(--muted);font-size:12px;padding:36px 10px;line-height:1.8;">还没有约会记录<br>去「发起约饭」开启第一次约会吧 🍜</div>`}
+        </section>
       </div>`;
+    HubUI.mount(body, "Dating");
 
     const cityRow = body.querySelector("#dtCityRow");
     const spotGrid = body.querySelector("#dtSpotGrid");
@@ -27001,7 +27341,7 @@ ${buildAffinityBehaviorBlock(name, aff)}
     origRender.call(this, body);
     try {
       const lk = getLinkageCfg();
-const container = body.firstElementChild || body;
+const container = body.querySelector('.hub-pane[data-pane="rules"]') || body.firstElementChild || body;
 const card = document.createElement("div");
 card.style.cssText = "background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:18px;";
 card.innerHTML = `
@@ -27042,6 +27382,463 @@ card.querySelector("#lk_save").onclick = () => {
   };
 })();
 
+// ============================================================
+// 🧭 各 App 内开屏功能分流（居中卡片 + 转场动效）
+// ============================================================
+
+// ============================================================
+// ✦ 统一矢量图标体系 · 替代装饰性系统 emoji 图案
+// ============================================================
+const UI_ICON_PATHS = {
+  save: '<path d="M5 4h11l3 3v13H5z" fill="currentColor" fill-opacity=".12"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+  folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill="currentColor" fill-opacity=".12"/><path d="M3 10h18"/>',
+  folderOpen: '<path d="M3 8V6a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v2"/><path d="M3 9h17l-1.5 10a2 2 0 0 1-2 1.7H6.5a2 2 0 0 1-2-1.7z" fill="currentColor" fill-opacity=".12"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" fill="currentColor" fill-opacity=".11"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  plug: '<path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z" fill="currentColor" fill-opacity=".14"/><path d="M12 17v4"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="currentColor" fill-opacity=".12"/><path d="M9 12l2 2 4-4"/>',
+  scroll: '<path d="M7 4h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z" fill="currentColor" fill-opacity=".1"/><path d="M7 4v15a3 3 0 0 1-3-3M9 9h7M9 13h7M9 17h4"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2 6.2"/><path d="M20 5v6h-6"/><circle cx="12" cy="12" r="2.2" fill="currentColor" fill-opacity=".16"/>',
+  trash: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 12a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1.8L18 7" fill="currentColor" fill-opacity=".1"/><path d="M10 11v6M14 11v6"/>',
+  edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z" fill="currentColor" fill-opacity=".12"/><path d="M14 6l3 3"/>',
+  pen: '<path d="M5 19l3.5-.8L19 7.7a2 2 0 0 0-2.8-2.8L5.7 15.5z" fill="currentColor" fill-opacity=".14"/><path d="M15 7l3 3"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" fill="currentColor" fill-opacity=".16"/><path d="M18 16l.7 2.3L21 19l-2.3.7L18 22l-.7-2.3L15 19l2.3-.7z"/>',
+  plus: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".1"/><path d="M12 8v8M8 12h8"/>',
+  users: '<circle cx="9" cy="8.5" r="3.2" fill="currentColor" fill-opacity=".14"/><path d="M3.2 19.5c0-3 2.6-5 5.8-5s5.8 2 5.8 5"/><path d="M16 6.2a3 3 0 0 1 0 5.5M17.2 15c2.1.5 3.6 2.2 3.6 4.5"/>',
+  user: '<circle cx="12" cy="8" r="3.6" fill="currentColor" fill-opacity=".14"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
+  eye: '<path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z" fill="currentColor" fill-opacity=".11"/><circle cx="12" cy="12" r="2.8"/>',
+  eyes: '<path d="M2 10s2.4-3 5.2-3S12.4 10 12.4 10 10 13 7.2 13 2 10 2 10Z" fill="currentColor" fill-opacity=".12"/><circle cx="7.2" cy="10" r="1.6"/><path d="M13 10s2.4-3 5.2-3 5.2 3 5.2 3-2.4 3-5.2 3-5.2-3-5.2-3Z" fill="currentColor" fill-opacity=".12"/><circle cx="18.2" cy="10" r="1.6"/>',
+  book: '<path d="M12 6c-2.4-1.4-4.8-1.8-7.5-1.5v13c2.7-.3 5.1.1 7.5 1.5 2.4-1.4 4.8-1.8 7.5-1.5v-13c-2.7-.3-5.1.1-7.5 1.5Z" fill="currentColor" fill-opacity=".11"/><path d="M12 6v13"/>',
+  books: '<path d="M4 5h4v14H4zM10 4h5v15h-5zM17 6h3v13h-3z" fill="currentColor" fill-opacity=".11"/><path d="M3 20h18"/>',
+  notebook: '<rect x="5" y="3" width="14" height="18" rx="2" fill="currentColor" fill-opacity=".1"/><path d="M9 3v18M12 9h4M12 13h4"/>',
+  settings: '<path d="M4 7h8M16 7h4M4 17h4M12 17h8"/><circle cx="14" cy="7" r="2.2" fill="currentColor" fill-opacity=".16"/><circle cx="10" cy="17" r="2.2" fill="currentColor" fill-opacity=".16"/>',
+  ban: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".08"/><path d="M6 6l12 12"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-1.9 0-.7-.4-1.2-.4-1.9 0-.8.6-1.3 1.4-1.3H17a4 4 0 0 0 4-4c0-4.5-4-8.9-9-8.9Z" fill="currentColor" fill-opacity=".11"/><circle cx="7.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="8" r="1" fill="currentColor" stroke="none"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity=".1"/><circle cx="8.5" cy="9" r="1.5"/><path d="M4 17l5-5 3.5 3.5L16 12l4 4"/>',
+  brain: '<path d="M12 5.5a3 3 0 0 0-5.4-1.2A3 3 0 0 0 4 7.3c0 1 .5 1.9 1.2 2.4A3 3 0 0 0 5 14a3 3 0 0 0 2.4 3A3 3 0 0 0 12 19.5z" fill="currentColor" fill-opacity=".1"/><path d="M12 5.5a3 3 0 0 1 5.4-1.2A3 3 0 0 1 20 7.3c0 1-.5 1.9-1.2 2.4A3 3 0 0 1 19 14a3 3 0 0 1-2.4 3A3 3 0 0 1 12 19.5z" fill="currentColor" fill-opacity=".1"/><path d="M12 5v14"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5" fill="currentColor" fill-opacity=".1"/><path d="M15.5 15.5L20 20"/>',
+  download: '<path d="M12 4v11M8 11l4 4 4-4"/><path d="M4 17v2a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2" fill="currentColor" fill-opacity=".1"/>',
+  upload: '<path d="M12 16V5M8 9l4-4 4 4"/><path d="M4 17v2a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-2" fill="currentColor" fill-opacity=".1"/>',
+  cloudUpload: '<path d="M7 15h10a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 7.4 7.6 3.7 3.7 0 0 0 7 15Z" fill="currentColor" fill-opacity=".11"/><path d="M12 18V9M9.5 11.5L12 9l2.5 2.5"/>',
+  cloudDownload: '<path d="M7 15h10a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 7.4 7.6 3.7 3.7 0 0 0 7 15Z" fill="currentColor" fill-opacity=".11"/><path d="M12 9v9M9.5 15.5L12 18l2.5-2.5"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5" fill="currentColor" fill-opacity=".1"/><path d="M4 7l8 6 8-6"/>',
+  globe: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".08"/><path d="M3.5 12h17M12 3.5c2.8 2.8 2.8 14.2 0 17M12 3.5c-2.8 2.8-2.8 14.2 0 17"/>',
+  heart: '<path d="M12 20s-7.5-4.6-8.7-9.2A4.6 4.6 0 0 1 12 7.6a4.6 4.6 0 0 1 8.7 3.2C19.5 15.4 12 20 12 20Z" fill="currentColor" fill-opacity=".16"/>',
+  web: '<circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity=".14"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3M12 9L6 4M12 15l6 5M9 12L4 18M15 12l5-6"/>',
+  spider: '<ellipse cx="12" cy="13" rx="3.2" ry="4.2" fill="currentColor" fill-opacity=".16"/><circle cx="12" cy="7.5" r="2.2"/><path d="M9 11L4 8M9 13L3 13M9 15L4 19M15 11l5-3M15 13h6M15 15l5 4M10 5.8L8 3M14 5.8L16 3"/>',
+  cosmos: '<circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity=".16"/><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-25 12 12)"/><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(35 12 12)"/>',
+  rocket: '<path d="M14 4c3 0 6 3 6 6-1 4-4.5 7.5-8.5 9L8 16.5C9.5 12.5 10.5 7 14 4Z" fill="currentColor" fill-opacity=".14"/><path d="M8 16.5L5 19M9 13l-3 1M13 19l-1-3"/><circle cx="15" cy="9" r="1.4"/>',
+  puzzle: '<path d="M9 4h3a1.5 1.5 0 0 1 3 0h3v3a1.5 1.5 0 0 1 0 3v4h-3a1.5 1.5 0 0 0-3 0v3H9v-3a1.5 1.5 0 0 0-3 0H4v-4a1.5 1.5 0 0 1 0-3V7h2a1.5 1.5 0 0 1 3 0z" fill="currentColor" fill-opacity=".12"/>',
+  monitor: '<rect x="3" y="4" width="18" height="13" rx="2.5" fill="currentColor" fill-opacity=".1"/><path d="M8 21h8M12 17v4M7 9l2 2-2 2M12 13h4"/>',
+  candy: '<rect x="7" y="8" width="10" height="8" rx="3" fill="currentColor" fill-opacity=".16"/><path d="M7 10l-3-2 1 3-1 3 3-2M17 10l3-2-1 3 1 3-3-2"/>',
+  cloud: '<path d="M7 18h10a4 4 0 0 0 .6-8A5.5 5.5 0 0 0 7 9.5 3.8 3.8 0 0 0 7 18Z" fill="currentColor" fill-opacity=".12"/>',
+  chat: '<path d="M4 5h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 17H9l-5 3V6.5A1.5 1.5 0 0 1 4 5Z" fill="currentColor" fill-opacity=".11"/><path d="M8 10h8M8 13h5"/>',
+  film: '<rect x="3" y="5" width="18" height="14" rx="2.5" fill="currentColor" fill-opacity=".1"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  pin: '<path d="M12 21s6-5.8 6-10.5a6 6 0 1 0-12 0C6 15.2 12 21 12 21Z" fill="currentColor" fill-opacity=".13"/><circle cx="12" cy="10.5" r="2"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" fill="currentColor" fill-opacity=".1"/><path d="M9 4v14M15 6v14"/>',
+  clipboard: '<rect x="5" y="4" width="14" height="17" rx="2.5" fill="currentColor" fill-opacity=".1"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+  link: '<path d="M10 13a4.5 4.5 0 0 0 6.4 0l2-2a4.5 4.5 0 0 0-6.4-6.4l-1.1 1.1"/><path d="M14 11a4.5 4.5 0 0 0-6.4 0l-2 2a4.5 4.5 0 0 0 6.4 6.4l1.1-1.1"/>',
+  contrast: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".08"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" fill-opacity=".2"/>',
+  note: '<path d="M6 3h9l4 4v14H6z" fill="currentColor" fill-opacity=".1"/><path d="M15 3v4h4M9 12h7M9 16h5"/>',
+  type: '<path d="M4 6V4h16v2M12 4v16M9 20h6"/>',
+  ruler: '<rect x="4.5" y="8.5" width="15" height="7" rx="1.5" transform="rotate(-45 12 12)" fill="currentColor" fill-opacity=".1"/><path d="M8 11l2 2M11 8l2 2M14 5l2 2"/>',
+  unlock: '<rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor" fill-opacity=".12"/><path d="M8 10V7a4 4 0 0 1 7.6-1.7"/><circle cx="12" cy="15" r="1.3"/>',
+  lock: '<rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor" fill-opacity=".12"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.3"/>',
+  alert: '<path d="M12 4l9 15.5H3z" fill="currentColor" fill-opacity=".13"/><path d="M12 9v5M12 17h.01"/>',
+  check: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".1"/><path d="M8 12.5l2.7 2.7L16.5 9.5"/>',
+  close: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".06"/><path d="M9 9l6 6M15 9l-6 6"/>',
+  dove: '<path d="M4 14c3 0 5-2 6-5 1-2 3-3 6-3-1 3 0 5 2 6-2 4-6 6-11 6-2 0-3-1-3-4Z" fill="currentColor" fill-opacity=".12"/><path d="M10 9c-2 1-4 4-6 5"/>',
+  bellOff: '<path d="M6 9a6 6 0 0 1 9-5.2M18 11c0 2 .9 3.4 2 4H6c1 0 2-1 2-3V9"/><path d="M10 18a2 2 0 0 0 4 0M4 4l16 16"/>',
+  thought: '<path d="M12 4a7 7 0 0 1 6.5 9.5c.6.7 1 1.5 1 2.5a3.5 3.5 0 0 1-3.5 3.5H9a6 6 0 1 1 3-15.5Z" fill="currentColor" fill-opacity=".1"/><circle cx="7" cy="19" r="1" fill="currentColor" stroke="none"/><circle cx="4.5" cy="21" r=".8" fill="currentColor" stroke="none"/>',
+  broom: '<path d="M15 4l5 5-7 7-5-5z" fill="currentColor" fill-opacity=".13"/><path d="M8 11L4 20h9l2-4"/>',
+  dice: '<rect x="4" y="4" width="16" height="16" rx="3" fill="currentColor" fill-opacity=".1"/><circle cx="9" cy="9" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z" fill="currentColor" fill-opacity=".1"/><path d="M17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 13h7M7 16h4"/>',
+  party: '<path d="M4 20l4-12 9 9z" fill="currentColor" fill-opacity=".14"/><path d="M14 4v3M19 6l-2 2M20 12h-3M9 4l1 2"/>',
+  music: '<path d="M9 17V5l10-2v12"/><circle cx="6.5" cy="17" r="2.6" fill="currentColor" fill-opacity=".16"/><circle cx="16.5" cy="15" r="2.6" fill="currentColor" fill-opacity=".16"/>',
+  headphones: '<path d="M4 13v-1a8 8 0 0 1 16 0v1"/><rect x="3" y="13" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".14"/><rect x="17" y="13" width="4" height="7" rx="2" fill="currentColor" fill-opacity=".14"/>',
+  seat: '<path d="M6 4h10v10H6z" fill="currentColor" fill-opacity=".11"/><path d="M4 14h14v4H6a2 2 0 0 1-2-2zM8 18v2M16 18v2"/>',
+  flag: '<path d="M5 21V4h12l-2 4 2 4H5" fill="currentColor" fill-opacity=".13"/>',
+  noodle: '<path d="M3 12h18a9 9 0 0 1-18 0Z" fill="currentColor" fill-opacity=".14"/><path d="M8 7c0-1 1-1.5 1-2.5M12 7c0-1 1-1.5 1-2.5M16 7c0-1 1-1.5 1-2.5M5 16h14"/>',
+  candle: '<path d="M9 11h6v9H9z" fill="currentColor" fill-opacity=".13"/><path d="M12 3c1.5 2 2 3.4 0 5-2-1.6-1.5-3 0-5ZM7 20h10"/>',
+  tower: '<path d="M10 3h4l2 18H8z" fill="currentColor" fill-opacity=".12"/><path d="M7 8h10M6 13h12"/>',
+  bridge: '<path d="M3 16h18M5 16V9M19 16V9M3 9c5-4 13-4 18 0M8 16c1-3 7-3 8 0"/>',
+  flower: '<circle cx="12" cy="7" r="2.6" fill="currentColor" fill-opacity=".14"/><circle cx="17" cy="11" r="2.6" fill="currentColor" fill-opacity=".14"/><circle cx="15" cy="17" r="2.6" fill="currentColor" fill-opacity=".14"/><circle cx="9" cy="17" r="2.6" fill="currentColor" fill-opacity=".14"/><circle cx="7" cy="11" r="2.6" fill="currentColor" fill-opacity=".14"/><circle cx="12" cy="12" r="2.6" fill="currentColor" fill-opacity=".24"/>',
+  cake: '<path d="M4 13h16v6a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" fill="currentColor" fill-opacity=".13"/><path d="M4 16c2 1.4 3.5-1.4 5.3 0s3.4-1.4 5.3 0 3.4-1.4 5.4 0M12 9v3M12 6c1 1.2 1.2 2 0 3-1.2-1-1-1.8 0-3Z"/>',
+  leaf: '<path d="M20 4C10 4 5 9 5 16c0 2 1 4 2 4 7 0 13-5 13-16Z" fill="currentColor" fill-opacity=".13"/><path d="M4 20c3-4 7-8 12-11"/>',
+  moon: '<path d="M19 15.5A8 8 0 0 1 8.5 5 8 8 0 1 0 19 15.5Z" fill="currentColor" fill-opacity=".15"/>',
+  sun: '<circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity=".17"/><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4l-5.6 2.9 1.1-6.2L3 9.7l6.2-.9z" fill="currentColor" fill-opacity=".16"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="1.5" fill="currentColor" fill-opacity=".12"/><path d="M3 9h18v3H3zM12 9v11M12 9c-2.5 0-5-.6-5-2.6A2.2 2.2 0 0 1 9.4 4 3.5 3.5 0 0 1 12 9ZM12 9c2.5 0 5-.6 5-2.6A2.2 2.2 0 0 0 14.6 4 3.5 3.5 0 0 0 12 9Z"/>',
+  coffee: '<path d="M4 8h12v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" fill="currentColor" fill-opacity=".12"/><path d="M16 10h2.5a2.5 2.5 0 0 1 0 5H16M3 21h15"/>',
+  pizza: '<path d="M12 3L3 19a1.5 1.5 0 0 0 1.3 2.2h15.4A1.5 1.5 0 0 0 21 19z" fill="currentColor" fill-opacity=".11"/><circle cx="10" cy="14" r="1.2" fill="currentColor" stroke="none"/><circle cx="14" cy="17" r="1.2" fill="currentColor" stroke="none"/>',
+  wine: '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0z" fill="currentColor" fill-opacity=".14"/><path d="M12 14v6M8 20h8"/>',
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" fill="currentColor" fill-opacity=".1"/><path d="M9 21v-7h6v7"/>',
+  school: '<path d="M2 9l10-5 10 5-10 5z" fill="currentColor" fill-opacity=".13"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6"/>',
+  theater: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z" fill="currentColor" fill-opacity=".12"/><path d="M12 7v10" stroke-dasharray="2 2"/>',
+  key: '<circle cx="8" cy="12" r="4" fill="currentColor" fill-opacity=".14"/><path d="M12 12h9M17 12v3M20 12v2"/>',
+  camera: '<path d="M4 8h3l1.5-2h7L17 8h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 8Z" fill="currentColor" fill-opacity=".1"/><circle cx="12" cy="14" r="3.2"/>',
+  bell: '<path d="M6 17h12c-1 0-2-1.2-2-3v-2a4 4 0 0 0-8 0v2c0 1.8-1 3-2 3ZM10 20h4" fill="currentColor" fill-opacity=".12"/>',
+  clock: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".08"/><path d="M12 7v5l3.5 2"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5" fill="currentColor" fill-opacity=".1"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  city: '<path d="M3 21V9l6-3v15M9 21V5l7-2v18M16 21v-9l5 2v7" fill="currentColor" fill-opacity=".1"/><path d="M5 12h2M5 16h2M12 9h1M12 13h1M18 16h1"/>',
+  chart: '<path d="M4 20V10M10 20V5M16 20v-8M22 20H2"/><rect x="8" y="9" width="4" height="9" fill="currentColor" fill-opacity=".16"/><rect x="14" y="12" width="4" height="6" fill="currentColor" fill-opacity=".16"/>',
+  flame: '<path d="M12 3c4 4 6 6.5 6 10a6 6 0 0 1-12 0c0-2 1-3.5 2.5-5 .3 1.6 1 2.4 2 2.6C10 8 11 5.5 12 3Z" fill="currentColor" fill-opacity=".16"/>',
+  crystal: '<path d="M12 2l6 7-6 13L6 9z" fill="currentColor" fill-opacity=".13"/><path d="M6 9h12M12 2v20"/>',
+  linkArrow: '<path d="M7 17L17 7M9 7h8v8"/>',
+  wave: '<path d="M2 9c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6 0M2 15c2.5-2 4.5-2 7 0s4.5 2 7 0 4.5-2 6 0"/>',
+  rain: '<path d="M7 15h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 6.5 3.7 3.7 0 0 0 7 15Z" fill="currentColor" fill-opacity=".11"/><path d="M8 18l-1 2M13 18l-1 2M18 18l-1 2"/>',
+  tiny: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity=".08"/><path d="M9.5 10h.01M14.5 10h.01M9 14c1.5 1.5 4.5 1.5 6 0"/>'
+};
+
+const UI_EMOJI_MAP = {
+  '💾':'save','📂':'folderOpen','📁':'folder','🧾':'receipt','🔌':'plug','🛡':'shield','🛡️':'shield',
+  '📜':'scroll','🔄':'refresh','🔁':'refresh','🗑':'trash','🗑️':'trash','✏':'edit','✏️':'edit',
+  '✍':'pen','✍️':'pen','🖊':'pen','🖊️':'pen','✨':'sparkle','🌟':'star','⭐':'star',
+  '➕':'plus','➖':'close','👥':'users','👤':'user','🙂':'tiny','😄':'tiny','😏':'tiny','🤔':'thought',
+  '👁':'eye','👁️':'eye','👀':'eyes','📖':'book','📚':'books','📓':'notebook','📝':'note',
+  '⚙':'settings','⚙️':'settings','🚫':'ban','⛔':'ban','🎨':'palette','🖼':'image','🖼️':'image',
+  '🧠':'brain','🔍':'search','🔎':'search','📥':'download','📤':'upload','☁':'cloud','☁️':'cloud',
+  '☁️⬆️':'cloudUpload','☁️⬇️':'cloudDownload','💌':'mail','✉':'mail','✉️':'mail','🌐':'globe',
+  '💞':'heart','💖':'heart','❤':'heart','❤️':'heart','💛':'heart','💙':'heart','🤍':'heart','🖤':'heart','♡':'heart','💗':'heart',
+  '🕸':'web','🕸️':'web','🕷':'spider','🕷️':'spider','🕯':'candle','🕯️':'candle',
+  '🌌':'cosmos','🚀':'rocket','🧩':'puzzle','🖥':'monitor','🖥️':'monitor','🍬':'candy',
+  '💬':'chat','🎬':'film','📌':'pin','📍':'pin','🗺':'map','🗺️':'map','📋':'clipboard',
+  '🔗':'link','🌗':'contrast','🔤':'type','📏':'ruler','🥷':'user','🔓':'unlock','🔒':'lock',
+  '⚠':'alert','⚠️':'alert','✅':'check','✔':'check','✓':'check','❌':'close','✕':'close','✖':'close',
+  '🕊':'dove','🕊️':'dove','💢':'flame','🔕':'bellOff','💭':'thought','🧹':'broom',
+  '🎲':'dice','💃':'party','🗞':'news','🗞️':'news','🎉':'party','🎊':'party',
+  '🎵':'music','🎶':'music','🎧':'headphones','🪑':'seat','🏁':'flag','🍜':'noodle',
+  '🗼':'tower','🌉':'bridge','🏛':'school','🏛️':'school','🏫':'school','🎓':'school',
+  '👩':'user','👨':'user','🧑':'user','🎋':'leaf',
+  '🌸':'flower','🌺':'flower','🌷':'flower','🎂':'cake','🍰':'cake','🌿':'leaf','🍀':'leaf',
+  '🌙':'moon','☀':'sun','☀️':'sun','🌅':'sun','🌇':'sun','🌆':'city','🌃':'city',
+  '🎁':'gift','🧧':'gift','☕':'coffee','🍵':'coffee','🍺':'coffee','🍸':'wine','🍷':'wine','🥂':'wine',
+  '🍕':'pizza','🍝':'noodle','🥟':'noodle','🍩':'cake','🍨':'cake','🍋':'leaf','🌾':'leaf',
+  '🏠':'home','🏘':'home','🏘️':'home','🛋':'seat','🛋️':'seat','⚖':'clipboard','⚖️':'clipboard',
+  '📄':'note','📃':'note','💡':'bulb','🔑':'key','📸':'camera','📷':'camera',
+  '🔮':'crystal','🕹':'dice','🕹️':'dice','🤖':'monitor','📊':'chart','📈':'chart',
+  '🎭':'theater','🧵':'link','🎡':'dice','🌧':'rain','🌧️':'rain','🎷':'music',
+  '🏢':'city','🏙':'city','🏙️':'city','🏰':'school','🌊':'wave','🚶':'user','🚇':'city',
+  '🛍':'gift','🛍️':'gift','🏮':'gift','🎆':'party','🎇':'party','🎈':'party','💝':'heart','🎗':'gift',
+  '↩️':'refresh','↩':'refresh','➜':'linkArrow','➡':'linkArrow','➡️':'linkArrow','⬅':'linkArrow','⬅️':'linkArrow',
+  '⬆':'upload','⬆️':'upload','⬇':'download','⬇️':'download','▶':'play','⏸':'pause','⏹':'close',
+  '☁️⬆️':'cloudUpload','☁⬆️':'cloudUpload','☁️⬇️':'cloudDownload','☁⬇️':'cloudDownload',
+  '🔔':'bell','📣':'bell','📢':'bell','💥':'flame','🔥':'flame','⚡':'flame',
+  '🔒️':'lock','🗂':'folder','🗂️':'folder','🗃':'folder','📦':'folder','📬':'mail','📨':'mail',
+  '🧭':'map','🧮':'chart','🖌':'pen','🖌️':'pen','🗒':'note','🗒️':'note','📎':'link','📐':'ruler'
+};
+UI_ICON_PATHS.bulb = '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3Z" fill="currentColor" fill-opacity=".15"/>';
+UI_ICON_PATHS.play = '<path d="M8 5l11 7-11 7z" fill="currentColor" fill-opacity=".16"/>';
+UI_ICON_PATHS.pause = '<rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" fill-opacity=".16"/><rect x="13.5" y="5" width="3.5" height="14" rx="1" fill="currentColor" fill-opacity=".16"/>';
+
+function uiIconSvg(key) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    (UI_ICON_PATHS[key] || UI_ICON_PATHS.sparkle) + '</svg>';
+}
+function uiIconMarkup(key, solo) {
+  return '<span class="ui-ico' + (solo ? ' ui-ico--solo' : '') + '" aria-hidden="true">' + uiIconSvg(key) + '</span>';
+}
+
+(function initUiIconUpgrade() {
+  const LEAD = /^([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}]\uFE0F?(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]\uFE0F?){0,2})\s*([\s\S]*)$/u;
+  const SOLO = /^([\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}]\uFE0F?(?:[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]\uFE0F?){0,2})\s*$/u;
+  const CHROME = 'h1,h2,h3,h4,h5,h6,button,.btn,label,.card-title,.th-title,.th-subtitle,.th-section-title,.dt-sec,.route-card-title,.route-nav-tab,.wr-panel-title b,.wr-panel-ico,.th-custom-icon,.th-history-title,.th-universe-title,.th-universe-tag,.dt-tag,.route-chip,.route-card-icon,.app-icon span,[class*="ico"],[class*="-title"],[class*="-label"],[class*="-head"],[class*="-tag"],[class*="-badge"]';
+  const SHORT_LEAF = 'div,span,p';
+  const ALL = CHROME + ',' + SHORT_LEAF;
+  const SKIP = 'SCRIPT,STYLE,TEXTAREA,INPUT,SELECT,OPTION,SVG,PRE,CODE,[data-ico-done],[data-no-icon],[contenteditable="true"]';
+  let scheduled = false;
+
+  function upgradeNode(el, deep) {
+    if (!el || el.nodeType !== 1) return;
+    if (el.closest && el.closest(SKIP)) return;
+    if (el.matches && el.matches(SKIP)) return;
+    const list = [];
+    if (el.matches && el.matches(ALL)) list.push(el);
+    if (deep !== false && el.querySelectorAll) el.querySelectorAll(ALL).forEach(n => list.push(n));
+    for (const node of list) {
+      if (!node.isConnected || node.hasAttribute('data-ico-done')) continue;
+      const isChrome = node.matches(CHROME);
+      if (!isChrome && (node.childNodes.length !== 1 || (node.textContent || '').length > 36)) continue;
+      let first = node.firstChild;
+      while (first && first.nodeType === 3 && !first.nodeValue.trim()) first = first.nextSibling;
+      if (!first || first.nodeType !== 3) continue;
+      const raw = first.nodeValue;
+      const pad = (raw.match(/^\s*/) || [''])[0];
+      const text = raw.slice(pad.length);
+      if (!text || !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}]/u.test(text.slice(0, 8))) continue;
+      const isSoloTile = /route-card-icon|wr-panel-ico|th-custom-icon|app-icon|[-_]ico\b|icon-box/.test(node.className || '');
+      const m = isSoloTile ? text.match(SOLO) : text.match(LEAD);
+      if (!m) continue;
+      // 找到地图上对应的图标；支持双 emoji 组合（如 ☁️⬆️）
+      let key = UI_EMOJI_MAP[m[1]];
+      if (!key && m[1].length > 2) {
+        const parts = m[1].match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]\uFE0F?/gu) || [];
+        if (parts.length === 1 && UI_EMOJI_MAP[parts[0]]) key = UI_EMOJI_MAP[parts[0]];
+      }
+      if (!key) continue;
+      node.setAttribute('data-ico-done', key);
+      const span = document.createElement('span');
+      span.className = 'ui-ico' + (isSoloTile ? ' ui-ico--solo' : '');
+      span.setAttribute('aria-hidden', 'true');
+      span.innerHTML = uiIconSvg(key);
+      const rest = isSoloTile ? '' : m[2];
+      if (rest) first.nodeValue = pad + rest;
+      else first.remove();
+      node.insertBefore(span, node.firstChild);
+    }
+  }
+
+  function flush() {
+    scheduled = false;
+    if (document.body) {
+      document.body.querySelectorAll(ALL).forEach(n => upgradeNode(n, false));
+    }
+  }
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    (window.requestAnimationFrame || (fn => setTimeout(fn, 16)))(flush);
+  }
+  if (typeof MutationObserver !== 'undefined') {
+    const mo = new MutationObserver(muts => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) if (n.nodeType === 1) upgradeNode(n);
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', schedule);
+  else schedule();
+  window.addEventListener('load', schedule);
+  window.uiIconUpgrade = upgradeNode;
+})();
+
+const HUB_TABS = {
+  settings: [
+    { key: "profile", icon: uiIconMarkup("receipt", true), label: "人设与世界线", desc: "世界线字数、叙事人称、开局时间与角色设定", chips: ["剧情字数", "叙事人称", "开局时间"] },
+    { key: "ai", icon: uiIconMarkup("plug", true), label: "AI 接入", desc: "配置文本、总结与生图所需的 API 通道", chips: ["文本 API", "总结 API", "生图 API"] },
+    { key: "rules", icon: uiIconMarkup("shield", true), label: "规则与数据", desc: "括号干预、投喂、数据管理、黑名单与社交联动", chips: ["括号干预", "数据管理", "社交联动"] }
+  ],
+  Appearance: [
+    { key: "theme", icon: uiIconMarkup("palette", true), label: "主题与壁纸", desc: "明暗模式、主题预设、自定义 CSS、壁纸与字体", chips: ["明暗主题", "自定义 CSS", "壁纸字体"] },
+    { key: "assets", icon: uiIconMarkup("image", true), label: "形象与素材", desc: "桌面图标排布、用户头像、联系人头像与参考图", chips: ["桌面排布", "用户头像", "参考图"] },
+    { key: "prompts", icon: uiIconMarkup("pen", true), label: "生图设定", desc: "按角色编辑生图提示词，锁定演员造型与画风", chips: ["角色提示词", "默认预设"] }
+  ],
+  Dating: [
+    { key: "plan", icon: uiIconMarkup("noodle", true), label: "发起约饭", desc: "挑一座城、一个地方，约上想见的人", chips: ["城市地点", "同行人", "自动消息"] },
+    { key: "history", icon: uiIconMarkup("folder", true), label: "约会记录", desc: "回看过往约会，点选并导出完整记录", chips: ["过往约会", "导出记录"] }
+  ],
+  Theater: [
+    { key: "official", icon: uiIconMarkup("cosmos", true), label: "官方剧场", desc: "进入官方平行宇宙，并自定义官方剧场字数区间", chips: ["官方宇宙", "跨宇宙相遇", "官方剧场自定义"] },
+    { key: "new", icon: uiIconMarkup("edit", true), label: "新剧场", desc: "创建全新自定义剧情，并设定新剧场字数区间", chips: ["创建自定义剧场", "新剧场自定义"] },
+    { key: "history", icon: uiIconMarkup("scroll", true), label: "历史剧场", desc: "继续、回顾或删除已开启的剧场", chips: ["进行中", "已完结", "回顾"] }
+  ]
+};
+const ROUTE_META = {
+  settings: { eyebrow: "SETTINGS / ROUTER", title: "设置", desc: "选择要调整的功能模块，让世界按你的设定运转。" },
+  Appearance: { eyebrow: "APPEARANCE / ROUTER", title: "外观", desc: "从主题氛围到角色形象，打磨属于你的视觉风格。" },
+  Dating: { eyebrow: "DATING / ROUTER", title: "约饭", desc: "开始一场约会，或翻看那些已经发生过的相处。" },
+  Theater: { eyebrow: "THEATER / ROUTER", title: "小剧场", desc: "在官方宇宙、全新故事与过往剧场之间自由穿梭。" }
+};
+
+const AppRouter = {
+  showLanding(appId) {
+    const meta = ROUTE_META[appId];
+    const tabs = HUB_TABS[appId];
+    if (!meta || !tabs || !apps[appId]) return false;
+    currentApp = appId;
+    window.__appRoute = { appId, key: null };
+    $("#desktop").classList.remove("active");
+    $("#appView").classList.add("active");
+    $("#appTitle").textContent = apps[appId].title;
+    const sb = $("#appSettingsBtn");
+    sb.style.display = "none"; sb.onclick = null;
+    const body = $("#appBody");
+    body.innerHTML = `<div class="route-screen">
+      <span class="route-orb" aria-hidden="true"></span>
+      <div class="route-head">
+        <div class="route-eyebrow">${esc(meta.eyebrow)}</div>
+        <div class="route-title">${esc(meta.title)}</div>
+        <p class="route-desc">${esc(meta.desc)}</p>
+      </div>
+      <div class="route-grid" role="navigation" aria-label="${esc(meta.title)}功能分流">
+        ${tabs.map(t => `
+        <button type="button" class="route-card" data-route="${t.key}" aria-label="进入${esc(t.label)}">
+          <span class="route-card-icon" aria-hidden="true">${t.icon}</span>
+          <span class="route-card-body">
+            <span class="route-card-title">${esc(t.label)}</span>
+            <span class="route-card-sub">${esc(t.desc)}</span>
+            <span class="route-card-chips">${(t.chips || []).map(c => `<span class="route-chip">${esc(c)}</span>`).join("")}</span>
+          </span>
+          <span class="route-card-arrow" aria-hidden="true">›</span>
+        </button>`).join("")}
+      </div>
+      <div class="route-foot">SPIDER·VERSE · @nini</div>
+    </div>`;
+    body.querySelectorAll(".route-card").forEach(card => {
+      card.onclick = () => this.enter(appId, card.dataset.route);
+    });
+    if (window.uiIconUpgrade) window.uiIconUpgrade(body);
+    return true;
+  },
+  enter(appId, key) {
+    if (!apps[appId]) return;
+    $("#desktop").classList.remove("active");
+    $("#appView").classList.add("active");
+    window.__appRoute = { appId, key };
+    try { localStorage.setItem("sv_route_" + appId, key); } catch (e) {}
+    $("#appTitle").textContent = apps[appId].title;
+    const sb = $("#appSettingsBtn");
+    sb.style.display = "none"; sb.onclick = null;
+    apps[appId].render($("#appBody"), key);
+    if (window.uiIconUpgrade) window.uiIconUpgrade($("#appBody"));
+  },
+  currentKey(appId) {
+    const r = window.__appRoute;
+    if (r && r.appId === appId && r.key) return r.key;
+    const tabs = HUB_TABS[appId] || [];
+    let saved = null;
+    try { saved = localStorage.getItem("sv_route_" + appId); } catch (e) {}
+    return tabs.some(t => t.key === saved) ? saved : (tabs[0] && tabs[0].key);
+  }
+};
+
+const HubUI = {
+  mount(body, appKey, onSwitch) {
+    const tabs = HUB_TABS[appKey];
+    if (!tabs || !body) return null;
+    const old = body.querySelector(":scope > .route-nav");
+    if (old) old.remove();
+    const activeKey = AppRouter.currentKey(appKey);
+    const idx = Math.max(0, tabs.findIndex(t => t.key === activeKey));
+    if (window.__appRoute && window.__appRoute.appId === appKey) window.__appRoute.key = tabs[idx].key;
+    const nav = document.createElement("nav");
+    nav.className = "route-nav";
+    nav.setAttribute("role", "tablist");
+    nav.innerHTML = `<button type="button" class="route-nav-back" aria-label="返回功能分流">‹ 分流</button>
+      <div class="route-nav-track">${tabs.map(t =>
+      `<button type="button" class="route-nav-tab" role="tab" data-pane="${t.key}" aria-selected="false"><span aria-hidden="true">${t.icon}</span><span>${esc(t.label)}</span></button>`
+    ).join("")}<span class="route-nav-indicator" aria-hidden="true"></span></div>`;
+    body.insertBefore(nav, body.firstChild);
+    const indicator = nav.querySelector(".route-nav-indicator");
+    indicator.style.width = (100 / tabs.length) + "%";
+    indicator.style.transform = "translateX(" + (idx * 100) + "%)";
+    nav.querySelectorAll(".route-nav-tab").forEach((b, i) => {
+      const on = i === idx;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.onclick = () => { if (!on) AppRouter.enter(appKey, b.dataset.pane); };
+    });
+    nav.querySelector(".route-nav-back").onclick = () => AppRouter.showLanding(appKey);
+    body.querySelectorAll(".hub-pane").forEach(p => {
+      p.classList.toggle("is-active", p.dataset.pane === tabs[idx].key);
+    });
+    if (typeof onSwitch === "function") onSwitch(tabs[idx].key);
+    return (key) => AppRouter.enter(appKey, key);
+  }
+};
+
+// ============================================================
+// ✍️ 小剧场 · 每回合字数区间（官方剧场 / 新剧场分别配置）
+// ============================================================
+const THEATER_WORD_PRESETS = [
+  { label: "短 300-500", min: 300, max: 500 },
+  { label: "标准 500-900", min: 500, max: 900 },
+  { label: "长 1000-1500", min: 1000, max: 1500 },
+  { label: "史诗 1800-2500", min: 1800, max: 2500 }
+];
+function getTheaterWordRange(scope) {
+  const s = scope === "official" ? "official" : "new";
+  let min = parseInt(localStorage.getItem("sv_theater_" + s + "_wordmin") || "");
+  let max = parseInt(localStorage.getItem("sv_theater_" + s + "_wordmax") || "");
+  if (!min || !max) {
+    const legacyMin = parseInt(localStorage.getItem("sv_theater_wordmin") || "") || 500;
+    const legacyMax = parseInt(localStorage.getItem("sv_theater_wordmax") || "") || 900;
+    min = min || legacyMin;
+    max = max || legacyMax;
+  }
+  const lo = Math.max(150, Math.min(3000, Math.min(min, max)));
+  const hi = Math.max(lo, Math.min(3000, Math.max(min, max)));
+  return { min: lo, max: hi };
+}
+function setTheaterWordRange(min, max, scope) {
+  const s = scope === "official" ? "official" : "new";
+  const cur = getTheaterWordRange(s);
+  const lo = Math.max(150, Math.min(3000, parseInt(min) || cur.min));
+  const hi = Math.max(lo, Math.min(3000, parseInt(max) || Math.max(lo, cur.max)));
+  localStorage.setItem("sv_theater_" + s + "_wordmin", String(lo));
+  localStorage.setItem("sv_theater_" + s + "_wordmax", String(hi));
+  return { min: lo, max: hi };
+}
+function theaterWordRule(range) {
+  const r = range || getTheaterWordRange();
+  return `【每回合字数要求】本回合正文（不含【选项】与标题行）严格控制在 ${r.min}~${r.max} 字，不要明显超出或不足。`;
+}
+function theaterWordPct(n) {
+  return Math.max(0, Math.min(100, (n - 150) / (3000 - 150) * 100));
+}
+function theaterWordPickerHtml(prefix, scope, opts) {
+  const o = opts || {};
+  const r = getTheaterWordRange(scope);
+  return `<div class="wr-panel" data-wr-scope="${scope}">
+    <div class="wr-panel-head">
+      <div class="wr-panel-title"><span class="wr-panel-ico">✍️</span><div><b>${esc(o.title || "每回合字数区间")}</b><small>${esc(o.subtitle || "开场与后续续写均生效")}</small></div></div>
+      <span class="wr-badge" data-wr-badge="${prefix}">${r.min}–${r.max} 字</span>
+    </div>
+    <div class="wr-presets">${THEATER_WORD_PRESETS.map(p =>
+    `<button type="button" class="wr-preset ${r.min === p.min && r.max === p.max ? "is-active" : ""}" data-min="${p.min}" data-max="${p.max}">${p.label}</button>`
+  ).join("")}</div>
+    <div class="wr-meter" aria-hidden="true"><div class="wr-meter-fill" data-wr-fill="${prefix}" style="left:${theaterWordPct(r.min)}%;width:${Math.max(2, theaterWordPct(r.max) - theaterWordPct(r.min))}%"></div></div>
+    <div class="wr-inputs">
+      <input id="${prefix}WordMin" type="number" min="150" max="3000" step="50" value="${r.min}" aria-label="每回合最小字数">
+      <span style="color:var(--muted);">—</span>
+      <input id="${prefix}WordMax" type="number" min="150" max="3000" step="50" value="${r.max}" aria-label="每回合最大字数">
+      <span style="color:var(--muted);font-size:12px;">字</span>
+    </div>${o.note ? `<p class="wr-note">${esc(o.note)}</p>` : ""}
+  </div>`;
+}
+function bindTheaterWordPicker(root, prefix, scope) {
+  const minEl = root.querySelector("#" + prefix + "WordMin");
+  const maxEl = root.querySelector("#" + prefix + "WordMax");
+  if (!minEl || !maxEl) return () => getTheaterWordRange(scope);
+  const presets = root.querySelectorAll(".wr-preset");
+  const badge = root.querySelector('[data-wr-badge="' + prefix + '"]');
+  const fill = root.querySelector('[data-wr-fill="' + prefix + '"]');
+  const values = () => {
+    let lo = Math.max(150, Math.min(3000, parseInt(minEl.value) || 150));
+    let hi = Math.max(150, Math.min(3000, parseInt(maxEl.value) || lo));
+    if (lo > hi) [lo, hi] = [hi, lo];
+    return { min: lo, max: hi };
+  };
+  const refresh = () => {
+    const v = values();
+    if (badge) {
+      badge.textContent = v.min + "–" + v.max + " 字";
+      badge.classList.add("pulse");
+      setTimeout(() => badge.classList.remove("pulse"), 180);
+    }
+    if (fill) {
+      fill.style.left = theaterWordPct(v.min) + "%";
+      fill.style.width = Math.max(2, theaterWordPct(v.max) - theaterWordPct(v.min)) + "%";
+    }
+    presets.forEach(b => b.classList.toggle("is-active", +b.dataset.min === v.min && +b.dataset.max === v.max));
+  };
+  presets.forEach(b => b.onclick = () => {
+    minEl.value = b.dataset.min;
+    maxEl.value = b.dataset.max;
+    setTheaterWordRange(b.dataset.min, b.dataset.max, scope);
+    refresh();
+  });
+  minEl.oninput = refresh;
+  maxEl.oninput = refresh;
+  const read = () => {
+    const v = values();
+    return setTheaterWordRange(v.min, v.max, scope);
+  };
+  minEl.onchange = () => { read(); refresh(); };
+  maxEl.onchange = () => { read(); refresh(); };
+  return read;
+}
+
 console.log("Apps 已注册:", Object.keys(apps));
 
 function openApp(id) {
@@ -27073,6 +27870,7 @@ if (typeof window.peterProactiveCheck === "function") {
     try { window.festivalCheck(); } catch (e) { console.warn(e); }
   }, 1500);
 }
+  if (ROUTE_META[id]) { AppRouter.showLanding(id); return; }
   $("#desktop").classList.remove("active");
   $("#appView").classList.add("active");
   $("#appTitle").textContent=apps[id].title;
@@ -27084,16 +27882,17 @@ if (typeof window.peterProactiveCheck === "function") {
 
 $("#backBtn").onclick=()=>{
   if (currentApp === "sidequest") { openApp("Spider_Terminal"); return; }
+  if(currentApp&&apps[currentApp].onBack&&apps[currentApp].onBack()) return;
   if (currentApp === "theater") {
-    currentApp = "Theater";
-    $("#appTitle").textContent = "小剧场";
-    $("#appSettingsBtn").style.display = "none";
-    $("#appSettingsBtn").onclick = null;
-    apps.Theater.render($("#appBody"));
+    AppRouter.enter("Theater", "history");
     return;
   }
-  if(currentApp&&apps[currentApp].onBack&&apps[currentApp].onBack()) return;
+  if (window.__appRoute && window.__appRoute.key && ROUTE_META[window.__appRoute.appId]) {
+    AppRouter.showLanding(window.__appRoute.appId);
+    return;
+  }
 currentApp = null;
+  window.__appRoute = null;
   $("#appView").classList.remove("active");
   $("#desktop").classList.add("active");
 };
