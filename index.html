@@ -2731,10 +2731,11 @@ input:checked + .slider { background-color: var(--accent-2); }
 /* ============================================================
    IA · 各 App 内开屏功能分流（居中卡片 + 精致转场动效）
    ============================================================ */
+.route-screen.has-art { justify-content:flex-start; padding-top:10px; padding-bottom:24px; }
 .route-screen {
   position:relative; min-height:100%; flex:1;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
-  padding:28px 20px 36px; overflow:hidden;
+  padding:28px 20px 36px; overflow-x:hidden; overflow-y:auto;
   background:
     radial-gradient(95% 55% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 62%),
     radial-gradient(85% 52% at 50% 100%, color-mix(in srgb, var(--accent-2) 12%, transparent), transparent 62%),
@@ -2818,6 +2819,44 @@ input:checked + .slider { background-color: var(--accent-2); }
 .route-foot {
   position:relative; z-index:1; max-width:360px; width:100%; text-align:center;
   padding-top:22px; font-size:10px; color:var(--muted); letter-spacing:.12em;
+}
+
+/* —— 约饭 · 手绘线条风动态插画（留白聚焦 · 双人晚餐中心） —— */
+.route-art {
+  position:relative; z-index:1; width:100%; max-width:308px;
+  margin:6px auto 8px; display:flex; justify-content:center;
+  animation:raEnter .6s var(--ease) both;
+  --ra-ink: color-mix(in srgb, var(--accent) 92%, var(--text));
+  --ra-soft: color-mix(in srgb, var(--accent-2) 90%, var(--text));
+  --ra-faint: color-mix(in srgb, var(--accent) 36%, var(--muted));
+}
+.route-art svg { width:100%; height:auto; display:block; overflow:visible; }
+.route-art .ra-s { fill:none; stroke:var(--ra-ink); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.route-art .ra-s2 { fill:none; stroke:var(--ra-soft); stroke-width:1.35; stroke-linecap:round; stroke-linejoin:round; }
+.route-art .ra-f { fill:none; stroke:var(--ra-faint); stroke-width:1.05; stroke-linecap:round; stroke-linejoin:round; }
+.route-art .ra-d { fill:none; stroke:var(--ra-faint); stroke-width:1; stroke-dasharray:2.4 5; stroke-linecap:round; opacity:.72; }
+.route-art .ra-wash { fill:color-mix(in srgb, var(--accent) 7%, transparent); stroke:none; }
+.route-art .ra-wash2 { fill:color-mix(in srgb, var(--accent-2) 9%, transparent); stroke:none; }
+.route-art .ra-heart { fill:color-mix(in srgb, var(--accent-2) 70%, var(--accent)); stroke:none; }
+.route-art .ra-star { fill:var(--accent-2); stroke:none; }
+.route-art .ra-dot { fill:var(--ra-faint); stroke:none; }
+.route-art .ra-draw { stroke-dasharray:100; stroke-dashoffset:100; animation:raDraw .95s var(--ease) forwards; }
+.route-art .ra-g1 .ra-draw { animation-delay:.06s; }
+.route-art .ra-g2 .ra-draw { animation-delay:.20s; }
+.route-art .ra-g3 .ra-draw { animation-delay:.34s; }
+.route-art .ra-glass-l { transform-box:fill-box; transform-origin:50% 100%; animation:raClinkL 4.6s var(--ease) infinite; }
+.route-art .ra-glass-r { transform-box:fill-box; transform-origin:50% 100%; animation:raClinkR 4.6s var(--ease) infinite; }
+.route-art .ra-cheers { transform-box:fill-box; transform-origin:center; animation:raCheers 4.6s var(--ease) infinite; opacity:.85; }
+.route-art .ra-steam { animation:raSteam 3.4s ease-in-out infinite; }
+.route-art .ra-steam:nth-child(2) { animation-delay:1.3s; }
+.route-art .ra-heart-float { transform-box:fill-box; transform-origin:center; animation:raHeart 4.2s ease-in-out infinite; }
+.route-art .ra-heart-float:nth-child(2n) { animation-delay:1.7s; }
+.route-art .ra-star { transform-box:fill-box; transform-origin:center; animation:raTwinkle 3s ease-in-out infinite; }
+.route-art .ra-star:nth-child(2n) { animation-delay:1.3s; }
+@media (max-height: 740px) {
+  .route-art { max-width:258px; }
+  .route-head { margin-bottom:14px; }
+  .route-screen { padding-top:14px; padding-bottom:20px; }
 }
 
 /* —— 功能页内紧凑切换条（含「‹ 分流」返回） —— */
@@ -2908,6 +2947,14 @@ input:checked + .slider { background-color: var(--accent-2); }
 @keyframes routeHeadIn { from{opacity:0; transform:translate3d(0,-10px,0);} to{opacity:1; transform:none;} }
 @keyframes routeCardIn { from{opacity:0; transform:translate3d(0,18px,0) scale(.96);} to{opacity:1; transform:none;} }
 @keyframes routeOrb { from{transform:translate3d(-20px,-30px,0) scale(.92);} to{transform:translate3d(22px,30px,0) scale(1.12);} }
+@keyframes raEnter { from{opacity:0; transform:translate3d(0,10px,0) scale(.97);} to{opacity:1; transform:none;} }
+@keyframes raDraw { to{stroke-dashoffset:0;} }
+@keyframes raTwinkle { 0%,100%{opacity:.32; transform:scale(.82);} 50%{opacity:1; transform:scale(1.18);} }
+@keyframes raClinkL { 0%,18%,100%{transform:rotate(0deg);} 9%{transform:rotate(8deg);} 13%{transform:rotate(5deg);} }
+@keyframes raClinkR { 0%,18%,100%{transform:rotate(0deg);} 9%{transform:rotate(-8deg);} 13%{transform:rotate(-5deg);} }
+@keyframes raCheers { 0%,6%,18%,100%{opacity:.55; transform:scale(.88);} 10%{opacity:1; transform:scale(1.18);} 15%{opacity:.72; transform:scale(1.3);} }
+@keyframes raSteam { 0%{opacity:0; transform:translate3d(0,6px,0);} 35%{opacity:.75;} 100%{opacity:0; transform:translate3d(2px,-14px,0);} }
+@keyframes raHeart { 0%{opacity:0; transform:translate3d(0,6px,0) scale(.7);} 25%{opacity:.95;} 100%{opacity:0; transform:translate3d(0,-20px,0) scale(1.1);} }
 @keyframes hubPaneIn { from{opacity:0; transform:translate3d(0,8px,0);} to{opacity:1; transform:none;} }
 @keyframes contentFadeIn { from{opacity:0; transform:translate3d(0,6px,0);} to{opacity:1; transform:none;} }
 #appBody > .card, #appBody > .th-wrap, #appBody > .dt-wrap > .card { animation:contentFadeIn .24s var(--ease) both; }
@@ -2917,7 +2964,9 @@ input:checked + .slider { background-color: var(--accent-2); }
 @media (prefers-reduced-motion: reduce) {
   .screen.active, .route-head, .route-card, .route-nav, .hub-pane.is-active,
   #appBody > .card, #appBody > .th-wrap, #appBody > .dt-wrap > .card { animation:none !important; }
-  .route-orb { animation:none !important; }
+  .route-orb, .route-art, .route-art * { animation:none !important; transition:none !important; }
+  .route-art .ra-draw { stroke-dashoffset:0 !important; }
+  .route-art .ra-cheers { opacity:.9 !important; }
   .route-card, .route-card::after, .route-card-arrow, .route-nav-tab, .route-nav-back,
   .route-nav-indicator, .wr-meter-fill, .wr-badge, #appTitle { transition:none !important; }
 }
@@ -27633,6 +27682,68 @@ const HUB_TABS = {
     { key: "history", icon: uiIconMarkup("scroll", true), label: "历史剧场", desc: "继续、回顾或删除已开启的剧场", chips: ["进行中", "已完结", "回顾"] }
   ]
 };
+const ROUTE_ART = {
+  Dating: `<div class="route-art" aria-hidden="true">
+    <svg viewBox="0 0 340 196" xmlns="http://www.w3.org/2000/svg" focusable="false">
+      <!-- 断续手绘光环与极简点缀：把视线收拢到中心 -->
+      <g class="ra-g1">
+        <path class="ra-d" d="M 110 58 A 76 76 0 0 1 230 58"/>
+        <path class="ra-d" d="M 230 150 A 76 76 0 0 1 110 150"/>
+        <path class="ra-f ra-draw" pathLength="100" d="M 46 56 A 12 12 0 1 0 54 75 A 9 9 0 1 1 46 56 Z"/>
+        <g class="ra-star"><path d="M 72 42 Q 72 47 77 47 Q 72 47 72 52 Q 72 47 67 47 Q 72 47 72 42 Z"/></g>
+        <g class="ra-star"><path d="M 288 50 Q 288 54 292 54 Q 288 54 288 58 Q 288 54 284 54 Q 288 54 288 50 Z"/></g>
+      </g>
+      <!-- 视觉中心 · 举杯相碰 -->
+      <g class="ra-g2">
+        <g class="ra-glass-l">
+          <path class="ra-wash2" d="M 135 70 Q 147 73 159 70 L 156 82 Q 147 87 138 82 Z"/>
+          <path class="ra-s ra-draw" pathLength="100" d="M 132 56 C 132 75 138 86 147 86 C 156 86 162 75 162 56 Z"/>
+          <path class="ra-s ra-draw" pathLength="100" d="M 132 56 Q 147 52 162 56"/>
+          <path class="ra-s2 ra-draw" pathLength="100" d="M 135 70 Q 147 73 159 70"/>
+          <path class="ra-s ra-draw" pathLength="100" d="M 147 86 L 147 130"/>
+          <path class="ra-s ra-draw" pathLength="100" d="M 137 132 Q 147 128 157 132"/>
+        </g>
+        <g class="ra-glass-r">
+          <path class="ra-wash2" d="M 181 70 Q 193 73 205 70 L 202 82 Q 193 87 184 82 Z"/>
+          <path class="ra-s ra-draw" pathLength="100" d="M 178 56 C 178 75 184 86 193 86 C 202 86 208 75 208 56 Z"/>
+          <path class="ra-s ra-draw" pathLength="100" d="M 178 56 Q 193 52 208 56"/>
+          <path class="ra-s2 ra-draw" pathLength="100" d="M 181 70 Q 193 73 205 70"/>
+          <path class="ra-s ra-draw" pathLength="100" d="M 193 86 L 193 130"/>
+          <path class="ra-s ra-draw" pathLength="100" d="M 183 132 Q 193 128 203 132"/>
+        </g>
+        <g class="ra-cheers">
+          <path class="ra-star" d="M 170 36 Q 170 47 181 47 Q 170 47 170 58 Q 170 47 159 47 Q 170 47 170 36 Z"/>
+          <circle cx="156" cy="42" r="1.5" class="ra-dot"/>
+          <circle cx="184" cy="42" r="1.5" class="ra-dot"/>
+        </g>
+      </g>
+      <!-- 视觉中心 · 双人圆桌与餐盘罩 -->
+      <g class="ra-g3">
+        <path class="ra-wash" d="M 70 152 C 70 138 114 128 170 128 C 226 128 270 138 270 152 C 270 166 226 176 170 176 C 114 176 70 166 70 152 Z"/>
+        <path class="ra-wash2" d="M 70 152 C 70 163 74 170 82 174 Q 100 182 118 176 Q 138 186 158 179 Q 178 186 198 178 Q 218 183 238 175 Q 258 178 266 169 C 269 164 270 158 270 152 C 270 166 226 176 170 176 C 114 176 70 166 70 152 Z"/>
+        <path class="ra-s ra-draw" pathLength="100" d="M 70 152 C 70 163 74 170 82 174 Q 100 182 118 176 Q 138 186 158 179 Q 178 186 198 178 Q 218 183 238 175 Q 258 178 266 169 C 269 164 270 158 270 152"/>
+        <path class="ra-s ra-draw" pathLength="100" d="M 70 152 C 70 138 114 128 170 128 C 226 128 270 138 270 152 C 270 166 226 176 170 176 C 114 176 70 166 70 152 Z"/>
+        <ellipse cx="112" cy="152" rx="24" ry="8" class="ra-s2 ra-draw" pathLength="100"/>
+        <ellipse cx="112" cy="152" rx="15" ry="4.5" class="ra-f"/>
+        <ellipse cx="228" cy="152" rx="24" ry="8" class="ra-s2 ra-draw" pathLength="100"/>
+        <ellipse cx="228" cy="152" rx="15" ry="4.5" class="ra-f"/>
+        <path class="ra-s ra-draw" pathLength="100" d="M 143 163 Q 170 158 197 163 M 143 163 Q 170 168 197 163"/>
+        <path class="ra-wash2" d="M 150 161 C 150 140 157 128 170 128 C 183 128 190 140 190 161 Z"/>
+        <path class="ra-s ra-draw" pathLength="100" d="M 150 161 C 150 140 157 128 170 128 C 183 128 190 140 190 161"/>
+        <path class="ra-f" d="M 157 156 C 158 143 163 135 169 133"/>
+        <path class="ra-s2 ra-draw" pathLength="100" d="M 167 128 C 167 123 173 123 173 128 M 170 123 L 170 120"/>
+        <circle cx="170" cy="118" r="2.4" class="ra-s2"/>
+        <g class="ra-steam"><path class="ra-s2" d="M 164 113 C 160 107 168 102 164 96"/></g>
+        <g class="ra-steam"><path class="ra-s2" d="M 176 113 C 172 107 180 102 176 96"/></g>
+      </g>
+      <!-- 两颗轻浮爱心 -->
+      <g class="ra-g3">
+        <g transform="translate(126 94) scale(.65)"><g class="ra-heart-float"><path class="ra-heart" d="M 0 9 C -4 5 -8 2 -6 -2 C -4 -5 -1 -3 0 -1 C 1 -3 4 -5 6 -2 C 8 2 4 5 0 9 Z"/></g></g>
+        <g transform="translate(214 90) scale(.58)"><g class="ra-heart-float"><path class="ra-heart" d="M 0 9 C -4 5 -8 2 -6 -2 C -4 -5 -1 -3 0 -1 C 1 -3 4 -5 6 -2 C 8 2 4 5 0 9 Z"/></g></g>
+      </g>
+    </svg>
+  </div>`
+};
 const ROUTE_META = {
   settings: { eyebrow: "SETTINGS / ROUTER", title: "设置", desc: "选择要调整的功能模块，让世界按你的设定运转。" },
   Appearance: { eyebrow: "APPEARANCE / ROUTER", title: "外观", desc: "从主题氛围到角色形象，打磨属于你的视觉风格。" },
@@ -27653,8 +27764,9 @@ const AppRouter = {
     const sb = $("#appSettingsBtn");
     sb.style.display = "none"; sb.onclick = null;
     const body = $("#appBody");
-    body.innerHTML = `<div class="route-screen">
+    body.innerHTML = `<div class="route-screen${ROUTE_ART[appId] ? " has-art" : ""}">
       <span class="route-orb" aria-hidden="true"></span>
+      ${ROUTE_ART[appId] || ""}
       <div class="route-head">
         <div class="route-eyebrow">${esc(meta.eyebrow)}</div>
         <div class="route-title">${esc(meta.title)}</div>
