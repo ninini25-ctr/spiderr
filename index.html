@@ -42349,7 +42349,8 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
     'desktop-chat-collapse-v40', 'desktop-social-controls-v43',
     'desktop-social-header-v44', 'desktop-twitter-bar-restore-v47',
     'desktop-wallpaper-cache-v48', 'desktop-photo-cover-v49',
-    'desktop-page-transition-msg-preview-v51'
+    'desktop-page-transition-msg-preview-v51',
+    'desktop-theme-wall-v52'
   ];
   function orderedStabilizers() {
     var list = window.__svStabilizers || [];
@@ -45581,6 +45582,323 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
     fn: updatePreview
   });
   window.__svUpdateMsgPreviewV51 = updatePreview;
+})();
+</script>
+<script id="desktop-theme-wall-v52">
+/* ============================================================
+   Spider-Verse · 移动端主题切换实时一致 + 自定义壁纸权威渲染 v52
+   ------------------------------------------------------------
+   根因（移动端 CDP 实测复现）：
+     1 · 外观预设分三族（v13 黑/白版、ios-desktop-upgrade 三套原创色板、
+         v33 五套 OKLab 主题预设）。点击 v33 预设会把完整令牌 + 壁纸
+         !important 规则写入 cfg.customCss / #custom-appearance-style；
+         再点回黑白版或原创色板时只改 #ios-palette-style，旧 customCss
+         不被清除，且它位于 head 更靠后、特异性相同，持续压住新色系，
+         出现「切换不实时 / 颜色混乱 / 不是当前预设色系」。
+     2 · 上传壁纸生成的 #desktop .wallpaper{ background:url(...)!important }
+         与 cfg.customCss 中 v33 主题自带壁纸规则同处一个 style 元素，
+         主题规则排在 url 规则之后，直接覆盖自定义壁纸；v39 却因检测到
+         url 而加 .v39-custom-wall 关闭点阵，最终显示主题默认渐变图。
+   修复：
+     · 单一权威点击入口（window capture）：三族预设互斥，任何切换都先
+       清理另一族的样式源与 cfg.customCss，再写入当前色系并同步明暗、
+       下拉框、编辑框、v14 令牌缓存；
+     · 状态持久化：刷新后按来源恢复互斥，防止旧色板与主题叠加；
+     · 自定义壁纸独立高特异性规则 #desktop.v52-custom-wall > .wallpaper，
+       置于 head 末尾，永远胜过主题内置壁纸；同步隐藏柔光伪元素与点阵；
+     · 包装 applyAppearance / dbHelper.saveImage，写入即回填并即时刷新。
+   可整层回滚：删除 id 为 desktop-theme-wall-v52 的 script 标签。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var STYLE_ID = 'desktop-theme-wall-v52-style';
+  var WALL_ID = 'v52-custom-wall-style';
+  var STATE_KEY = 'sv_theme_source_v52';
+  var PALETTE_STYLE_ID = 'ios-palette-style';
+  var PALETTE_KEY = 'sv_palette_preset';
+  var PRESET_IDS = ['sunlit-tea', 'deep-sea', 'sakura-blush', 'ink-bamboo', 'night-amethyst'];
+  var PRESET_NAMES = ['☀️ 暖阳米茶', '🌊 深海夜航', '💎 碧玺绯晶', '🎋 墨竹青山', '🍃 彩叶青黛'];
+
+  /* ---------- 1 · 基础样式：统一 body 底色 + 自定义壁纸隔离 ---------- */
+  var css = `
+body { background: var(--bg) !important; }
+#desktop.v52-custom-wall > .wallpaper::before,
+#desktop.v52-custom-wall > .wallpaper::after {
+  display: none !important;
+}
+#desktop.v52-custom-wall .wallpaper > .v39-dots {
+  display: none !important;
+}
+`;
+  var base = document.getElementById(STYLE_ID) || document.createElement('style');
+  base.id = STYLE_ID;
+  base.textContent = css;
+  if (!base.parentNode) document.head.appendChild(base);
+
+  /* ---------- 2 · 自定义壁纸权威规则 ---------- */
+  function getCfg() {
+    try { return (typeof store !== 'undefined' && store.get) ? (store.get('sv_appearance', {}) || {}) : {}; }
+    catch (e) { return {}; }
+  }
+  function setCfg(cfg) {
+    try {
+      if (typeof store !== 'undefined' && store.set) {
+        window.__svV52SettingTheme = 1;
+        try { store.set('sv_appearance', cfg); } finally { window.__svV52SettingTheme = 0; }
+      }
+    } catch (e) {}
+  }
+  /* 原生上传回调持有进入外观页时的旧 cfg 快照，回写会抹掉刚切换的主题；
+     非 v52 内部写入时补齐当前主题字段，避免主题与壁纸互相覆盖 */
+  if (typeof store !== 'undefined' && typeof store.set === 'function' && !store.__svV52) {
+    var origStoreSet = store.set.bind(store);
+    store.set = function (key, val) {
+      if (key === 'sv_appearance' && !window.__svV52SettingTheme && val && typeof val === 'object') {
+        try {
+          var cur = (typeof store.get === 'function' ? store.get('sv_appearance', {}) : null) || {};
+          if (isPresetCss(cur.customCss)) {
+            /* 旧快照缺失主题或携带更早的预设 CSS，均以当前最新主题为准；
+               显式清空（""）或用户自写 CSS 则原样放行 */
+            if (!Object.prototype.hasOwnProperty.call(val, 'customCss') ||
+                (isPresetCss(val.customCss) && val.customCss !== cur.customCss)) {
+              val.customCss = cur.customCss;
+            }
+          }
+        } catch (e) {}
+      }
+      return origStoreSet(key, val);
+    };
+    store.__svV52 = true;
+  }
+  function resolveWall(cfg) {
+    if (!cfg || !cfg.wallpaper) return '';
+    if (cfg.wallpaper.indexOf('idb:') !== 0) return String(cfg.wallpaper);
+    var key = cfg.wallpaper.slice(4);
+    try { return (typeof _imgCache !== 'undefined' && _imgCache[key]) ? _imgCache[key] : ''; }
+    catch (e) { return ''; }
+  }
+  function wallUrlValue(wp) {
+    return "url('" + String(wp).replace(/'/g, '%27').replace(/\\/g, '\\\\') + "')";
+  }
+  function syncWall() {
+    var cfg = getCfg();
+    var wp = resolveWall(cfg);
+    var el = document.getElementById(WALL_ID) || document.createElement('style');
+    el.id = WALL_ID;
+    if (wp && /^(data:image\/|blob:|https?:\/\/)/i.test(wp)) {
+      el.textContent = '#desktop.v52-custom-wall > .wallpaper { background: ' +
+        wallUrlValue(wp) + ' center/cover no-repeat !important; }';
+    } else {
+      el.textContent = '';
+    }
+    if (!el.parentNode) document.head.appendChild(el);
+    var on = !!el.textContent;
+    var desk = document.getElementById('desktop');
+    if (desk) {
+      desk.classList.toggle('v52-custom-wall', on);
+      desk.classList.toggle('v39-custom-wall', on);
+    }
+    /* 缓存缺失时异步补齐并整链重刷（覆盖 v48 origApply 旁路） */
+    if (!wp && cfg.wallpaper && cfg.wallpaper.indexOf('idb:') === 0 &&
+        typeof dbHelper !== 'undefined' && typeof dbHelper.getImage === 'function') {
+      var key = cfg.wallpaper.slice(4);
+      dbHelper.getImage(key).then(function (data) {
+        if (!data) return;
+        try { if (typeof _imgCache !== 'undefined') _imgCache[key] = data; } catch (e) {}
+        if (typeof window.applyAppearance === 'function') window.applyAppearance();
+        syncWall();
+      }).catch(function () {});
+    }
+    return on;
+  }
+  window.__svSyncWallV52 = syncWall;
+
+  /* 包装 applyAppearance：原生写完后立刻同步权威壁纸规则 */
+  if (typeof window.applyAppearance === 'function' && !window.applyAppearance.__svV52) {
+    var prevApply = window.applyAppearance;
+    function applyWrapped() {
+      var res = prevApply.apply(this, arguments);
+      syncWall();
+      return res;
+    }
+    applyWrapped.__svV52 = true;
+    window.applyAppearance = applyWrapped;
+  }
+  /* 写入 IndexedDB 成功即同步（覆盖所有上传入口） */
+  if (typeof dbHelper !== 'undefined' && typeof dbHelper.saveImage === 'function' && !dbHelper.__svV52) {
+    var origSave = dbHelper.saveImage.bind(dbHelper);
+    dbHelper.saveImage = function (id, dataUrl) {
+      return origSave(id, dataUrl).then(function (res) {
+        try { if (typeof _imgCache !== 'undefined') _imgCache[id] = dataUrl; } catch (e) {}
+        syncWall();
+        return res;
+      });
+    };
+    dbHelper.__svV52 = true;
+  }
+
+  /* ---------- 3 · 三族主题互斥切换 ---------- */
+  function palStyle() { return document.getElementById(PALETTE_STYLE_ID); }
+  function isPresetCss(s) { return typeof s === 'string' && /--sv-t0\s*:/.test(s); }
+  function clearPresetCss() {
+    var cfg = getCfg();
+    if (isPresetCss(cfg.customCss)) {
+      delete cfg.customCss;
+      setCfg(cfg);
+      var ta = document.getElementById('ap_css');
+      if (ta) ta.value = '';
+    }
+  }
+  function syncSelect(value) {
+    var sel = document.getElementById('s_theme');
+    if (sel) sel.value = value;
+    try { localStorage.setItem('sv_theme', value); } catch (e) {}
+  }
+  function refreshAll() {
+    if (typeof window.applyAppearance === 'function') window.applyAppearance();
+    syncWall();
+    var list = window.__svStabilizers || [];
+    for (var i = 0; i < list.length; i++) {
+      try { if (list[i] && list[i].id === 'desktop-theme-polish-v14' && list[i].fn) list[i].fn(); } catch (e) {}
+    }
+  }
+  function toast(msg) {
+    try { if (typeof window.toast === 'function') window.toast(msg); } catch (e) {}
+  }
+  function ensureGridButtons() {
+    /* v13 / ios-desktop-upgrade 的按钮注入为异步 observer，点击前确保存在 */
+    try {
+      var g = document.getElementById('themePresetGrid');
+      if (g && g.getAttribute('data-v13') !== '1' &&
+          typeof window.__svStabilizers === 'object') {
+        /* 其 observer 会自行补齐；不手动干预 DOM */
+      }
+    } catch (e) {}
+  }
+
+  function applyPaletteById(id, label, mode) {
+    ensureGridButtons();
+    clearPresetCss();
+    var p = palStyle();
+    if (p) p.textContent = '';
+    var btn = document.querySelector('#themePresetGrid .ios-palette-btn[data-palette="' + id + '"]');
+    if (btn) {
+      /* 借原按钮触发 ios-desktop-upgrade 内部 applyPalette，v52 内部标志放行 */
+      window.__svV52Internal = 1;
+      try { btn.click(); } finally { window.__svV52Internal = 0; }
+    } else if (p && window.__svPaletteCssFallback && window.__svPaletteCssFallback[id]) {
+      p.textContent = window.__svPaletteCssFallback[id];
+      document.body.classList.toggle('theme-light', id === 'sakura-letter');
+      try { localStorage.setItem(PALETTE_KEY, id); } catch (e) {}
+    }
+    syncSelect(mode || (id === 'sakura-letter' ? 'light' : 'dark'));
+    document.body.classList.toggle('theme-light', (mode || (id === 'sakura-letter' ? 'light' : 'dark')) === 'light');
+    try { localStorage.setItem(STATE_KEY, JSON.stringify({ kind: 'palette', id: id })); } catch (e) {}
+    refreshAll();
+    toast(label || ('已应用色系：' + (id === 'sakura-letter' ? '白版 · 晨雾' : id === 'silver-weave' ? '黑版 · 深墨' : id)));
+  }
+
+  function applyV33Preset(idx, label, silent) {
+    var id = PRESET_IDS[idx] || PRESET_IDS[0];
+    var name = label || PRESET_NAMES[idx] || id;
+    var v33 = window.__svThemeV33;
+    if (!v33 || typeof v33.cssOf !== 'function') return;
+    var p = palStyle();
+    if (p) p.textContent = ''; /* 清除色板令牌，杜绝与新主题叠加 */
+    var cfg = getCfg();
+    cfg.customCss = v33.cssOf(id);
+    setCfg(cfg);
+    syncSelect('dark');
+    document.body.classList.remove('theme-light');
+    try { localStorage.setItem(STATE_KEY, JSON.stringify({ kind: 'preset', id: id, idx: idx })); } catch (e) {}
+    var ta = document.getElementById('ap_css');
+    if (ta) ta.value = cfg.customCss;
+    refreshAll();
+    if (!silent) toast('已应用：' + name);
+  }
+
+  window.__svApplyThemeV52 = function (kind, value, label) {
+    if (kind === 'mode') {
+      applyPaletteById(value === 'light' ? 'sakura-letter' : 'silver-weave',
+        label || (value === 'light' ? '已应用：白版 · 晨雾' : '已应用：黑版 · 深墨'), value);
+    } else if (kind === 'palette') {
+      applyPaletteById(value, label);
+    } else if (kind === 'preset') {
+      applyV33Preset(parseInt(value, 10), label);
+    }
+  };
+
+  /* window capture：早于 document capture 的 v13 与按钮自身 onclick，单一权威 */
+  window.addEventListener('click', function (e) {
+    if (window.__svV52Internal) return;
+    var t = e.target;
+    if (!t || !t.closest) return;
+
+    var btn = t.closest('#themePresetGrid .theme-preset');
+    if (btn) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (btn.hasAttribute('data-v13-mode')) {
+        window.__svApplyThemeV52('mode', btn.getAttribute('data-v13-mode'));
+      } else if (btn.hasAttribute('data-palette')) {
+        window.__svApplyThemeV52('palette', btn.getAttribute('data-palette'));
+      } else if (btn.hasAttribute('data-idx')) {
+        var labelEl = btn.querySelector('div:nth-child(2)');
+        window.__svApplyThemeV52('preset', parseInt(btn.getAttribute('data-idx'), 10),
+          labelEl ? labelEl.textContent.trim() : '');
+      }
+      return;
+    }
+
+    if (t.closest('#save_css')) {
+      try { localStorage.setItem(STATE_KEY, JSON.stringify({ kind: 'custom' })); } catch (e) {}
+      return;
+    }
+
+    if (t.closest('#themeResetBtn')) {
+      try { localStorage.setItem(STATE_KEY, JSON.stringify({ kind: 'palette', id: 'silver-weave' })); } catch (e) {}
+      return;
+    }
+
+    if (t.closest('#saveTheme')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var sel = document.getElementById('s_theme');
+      var want = sel && sel.value === 'light' ? 'light' : 'dark';
+      window.__svApplyThemeV52('mode', want, '外观已切换');
+    }
+  }, true);
+
+  /* ---------- 4 · 刷新后状态互斥恢复 ---------- */
+  function restoreState() {
+    var st = null;
+    try { st = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) {}
+    if (st && st.kind === 'preset') {
+      applyV33Preset(typeof st.idx === 'number' ? st.idx : PRESET_IDS.indexOf(st.id), '', true);
+    } else {
+      clearPresetCss();
+      var p = palStyle();
+      if (p && p.textContent && st && st.kind === 'palette' && st.id) {
+        /* 保持 ios-desktop-upgrade 初始写入的色板 */
+      }
+    }
+    syncWall();
+  }
+  restoreState();
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(function () {
+      var desk = document.getElementById('desktop');
+      if (!desk) return;
+      var on = desk.classList.contains('v52-custom-wall') || desk.classList.contains('v39-custom-wall');
+      var has = !!(document.getElementById(WALL_ID) && document.getElementById(WALL_ID).textContent);
+      if (on !== has) syncWall();
+    }).observe(document.head, { childList: true, subtree: true, characterData: true });
+  }
+  (window.__svStabilizers = window.__svStabilizers || []).push({
+    id: 'desktop-theme-wall-v52',
+    fn: function () { syncWall(); }
+  });
 })();
 </script>
 </body>
