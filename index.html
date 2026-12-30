@@ -31600,14 +31600,14 @@ body { background:#140F0E; }
     gotoPage(Number(b.getAttribute('data-goto-page')));
   });
 
-  /* 左右滑动切页 */
+  /* 左右滑动切页（v50 存在时由统一手势引擎接管） */
   var touchX = 0, touchY = 0;
   desktop.addEventListener('touchstart', function (e) {
-    if (e.touches.length !== 1) return;
+    if (window.__v50Swipe || e.touches.length !== 1) return;
     touchX = e.touches[0].clientX; touchY = e.touches[0].clientY;
   }, { passive: true });
   desktop.addEventListener('touchend', function (e) {
-    if (!e.changedTouches || !e.changedTouches.length) return;
+    if (window.__v50Swipe || !e.changedTouches || !e.changedTouches.length) return;
     var dx = e.changedTouches[0].clientX - touchX;
     var dy = e.changedTouches[0].clientY - touchY;
     if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
@@ -33628,13 +33628,14 @@ body[data-wstyle="chrome"] #desktop .ios-dock {
     gotoPage(b.getAttribute('data-goto-page'));
   });
 
-  /* 捕获阶段处理左右滑动，避免旧版两页滑动处理器干扰 */
+  /* 捕获阶段处理左右滑动（v50 存在时由统一手势引擎接管） */
   var sx = 0, sy = 0;
   desktop.addEventListener('touchstart', function (e) {
+    if (window.__v50Swipe) return;
     if (e.touches && e.touches.length === 1) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }
   }, { passive: true, capture: true });
   desktop.addEventListener('touchend', function (e) {
-    if (!e.changedTouches || !e.changedTouches.length) return;
+    if (window.__v50Swipe || !e.changedTouches || !e.changedTouches.length) return;
     if (e.target.closest && e.target.closest('#iwCardEditor')) return;
     var dx = e.changedTouches[0].clientX - sx;
     var dy = e.changedTouches[0].clientY - sy;
@@ -42188,6 +42189,7 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
   }
 
   function updatePreview() {
+    if (window.__v51UpdateMsgPreviewV51) return; /* v51 完整接管预览与角标，避免双向写回 */
     var prev = document.getElementById('iwMsgPreview');
     if (!prev || typeof store === 'undefined' || typeof store.getChats !== 'function') return;
     var chats = store.getChats() || {};
@@ -42345,7 +42347,9 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
     'desktop-dating-flat-v28', 'desktop-contact-display-v30',
     'desktop-chinese-feed-v31', 'desktop-unread-priority-v37',
     'desktop-chat-collapse-v40', 'desktop-social-controls-v43',
-    'desktop-social-header-v44', 'desktop-twitter-bar-restore-v47'
+    'desktop-social-header-v44', 'desktop-twitter-bar-restore-v47',
+    'desktop-wallpaper-cache-v48', 'desktop-photo-cover-v49',
+    'desktop-page-transition-msg-preview-v51'
   ];
   function orderedStabilizers() {
     var list = window.__svStabilizers || [];
@@ -44851,6 +44855,733 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
   window.__svEnforceSocialBarV47 = enforce;
 })();
 
+</script>
+<script id="desktop-wallpaper-cache-v48">
+/* ============================================================
+   Spider-Verse · 自定义壁纸上传即时生效 + 恢复默认壁纸 v48
+   ------------------------------------------------------------
+   根因：外观设置上传壁纸调用 dbHelper.saveImage("wallpaper", dataUrl)
+         后写入 IndexedDB，但未回填同步渲染缓存 _imgCache；紧接着的
+         applyAppearance() 用 _imgCache["wallpaper"] 解析 "idb:wallpaper"
+         取到空串，导致不生成 url(...) 规则，v39 默认壁纸继续生效，
+         而 toast 仍提示「壁纸已更新」。刷新页面预加载后才会显示。
+   修复：
+     1 · 统一包装 dbHelper.saveImage，写入成功后立刻回填 _imgCache，
+         壁纸 / 头像 / 联系人头像等所有 idb: 图片均即时显示；
+     2 · 包装 applyAppearance：缺缓存时异步从 IndexedDB 补齐并重刷，
+         同时同步 v39 .v39-custom-wall 类，杜绝默认壁纸闪现；
+     3 · 补齐「恢复默认壁纸」按钮事件：清配置、清缓存、删 IndexedDB
+         图片并立即回到 v39 默认壁纸。
+   可整层回滚：删除 id 为 desktop-wallpaper-cache-v48 的 script 标签。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ---------- 1 · 写入 IndexedDB 时同步回填内存缓存 ---------- */
+  if (typeof dbHelper !== 'undefined' && typeof dbHelper.saveImage === 'function' && !dbHelper.__svCachePatched) {
+    var origSave = dbHelper.saveImage.bind(dbHelper);
+    dbHelper.saveImage = function (id, dataUrl) {
+      return origSave(id, dataUrl).then(function (res) {
+        try { if (typeof _imgCache !== 'undefined') _imgCache[id] = dataUrl; } catch (e) {}
+        return res;
+      });
+    };
+    dbHelper.__svCachePatched = true;
+  }
+
+  /* ---------- 2 · applyAppearance 缓存兜底 + v39 同步 ---------- */
+  function syncCustomWallClass() {
+    var desk = document.getElementById('desktop');
+    var st = document.getElementById('custom-appearance-style');
+    if (!desk) return;
+    var hasCustom = !!(st && /url\s*\(/.test(st.textContent || ''));
+    desk.classList.toggle('v39-custom-wall', hasCustom);
+  }
+
+  if (typeof window.applyAppearance === 'function' && !window.applyAppearance.__svV48) {
+    var origApply = window.applyAppearance;
+    var wrapped = function () {
+      var res = origApply.apply(this, arguments);
+      syncCustomWallClass();
+      try {
+        if (typeof store !== 'undefined' && typeof dbHelper !== 'undefined') {
+          var cfg = store.get('sv_appearance', {});
+          if (cfg && cfg.wallpaper && cfg.wallpaper.indexOf('idb:') === 0) {
+            var key = cfg.wallpaper.slice(4);
+            if (typeof _imgCache === 'undefined' || !_imgCache[key]) {
+              dbHelper.getImage(key).then(function (data) {
+                if (!data) return;
+                try { if (typeof _imgCache !== 'undefined') _imgCache[key] = data; } catch (e) {}
+                origApply();
+                syncCustomWallClass();
+              });
+            }
+          }
+        }
+      } catch (e) {}
+      return res;
+    };
+    wrapped.__svV48 = true;
+    window.applyAppearance = wrapped;
+  }
+
+  /* ---------- 3 · 「恢复默认壁纸」功能键 ---------- */
+  function bindClearWall() {
+    var btn = document.getElementById('clear_wall');
+    if (!btn || btn.dataset.v48Bound) return;
+    btn.dataset.v48Bound = '1';
+    btn.onclick = async function () {
+      try {
+        var cfg = store.get('sv_appearance', {});
+        delete cfg.wallpaper;
+        store.set('sv_appearance', cfg);
+        try { if (typeof _imgCache !== 'undefined') delete _imgCache['wallpaper']; } catch (e) {}
+        if (typeof dbHelper !== 'undefined' && typeof dbHelper.deleteImage === 'function') {
+          await dbHelper.deleteImage('wallpaper');
+        }
+        if (typeof applyAppearance === 'function') applyAppearance();
+        syncCustomWallClass();
+        if (typeof toast === 'function') toast('已恢复默认壁纸');
+      } catch (e) {
+        if (typeof toast === 'function') toast('恢复默认壁纸失败：' + e.message);
+      }
+    };
+  }
+  bindClearWall();
+
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(bindClearWall).observe(document.body, { childList: true, subtree: true });
+  }
+  (window.__svStabilizers = window.__svStabilizers || []).push({
+    id: 'desktop-wallpaper-cache-v48',
+    fn: function () { bindClearWall(); syncCustomWallClass(); }
+  });
+})();
+
+</script>
+<script id="desktop-photo-cover-v49">
+/* ============================================================
+   Spider-Verse · 组件自定义图片覆盖默认「上传图片」图标 v49
+   ------------------------------------------------------------
+   根因：v11 规范层 `#desktop .iw-photo-hint { display:flex !important;
+         position:absolute; inset:0 }` 的优先级高于上传脚本写入的
+         `hint.style.display='none'`（非 important），且提示层绝对定位
+         叠在图片之上；导致方卡 / 圆卡 / 圆卡克隆上传成功后仍显示居中
+         「上传图片」图标，图片被压在下方。
+   修复：
+     1 · 有图时强制隐藏 .iw-photo-hint，图片绝对铺满整个 frame 并
+         保留圆角 / object-fit:cover，真正覆盖默认居中上传图标；
+     2 · 统一用 .has-image 类 + 同步巡检处理原生 renderPhoto、
+         setFrameImage、圆卡克隆与方卡克隆所有写图路径；
+     3 · 无图时自动恢复默认居中上传图标；注册到 v38 首帧事务。
+   可整层回滚：删除 id 为 desktop-photo-cover-v49 的 script 标签。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var STYLE_ID = 'desktop-photo-cover-v49-style';
+  var css = `
+/* 有自定义图片：铺满组件并彻底覆盖默认居中「上传图片」图标 */
+#desktop .iw-photo-frame.has-image > img,
+#desktop .iw-photo-frame:has(> img) > img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover !important;
+  display: block !important;
+  border-radius: inherit !important;
+  z-index: 1 !important;
+  margin: 0 !important;
+}
+#desktop .iw-photo-frame.has-image > .iw-photo-hint,
+#desktop .iw-photo-frame:has(> img) > .iw-photo-hint,
+#desktop .iw-photo-frame.has-image .iw-photo-hint,
+#desktop .iw-photo-frame:has(> img) .iw-photo-hint {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+#desktop .iw-photo-frame.has-image,
+#desktop .iw-photo-frame:has(> img) {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+#desktop .iw-pf-cover:has(> img) .iw-pf-cover-hint {
+  display: none !important;
+}
+`;
+  var el = document.getElementById(STYLE_ID) || document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = css;
+  if (!el.parentNode) document.head.appendChild(el);
+
+  function enforce() {
+    var frames = document.querySelectorAll('#desktop .iw-photo-frame');
+    for (var i = 0; i < frames.length; i++) {
+      var f = frames[i];
+      var img = f.querySelector(':scope > img');
+      var has = !!(img && img.getAttribute('src'));
+      f.classList.toggle('has-image', has);
+      var hint = f.querySelector('.iw-photo-hint');
+      if (hint) {
+        if (has) hint.style.setProperty('display', 'none', 'important');
+        else hint.style.removeProperty('display');
+      }
+    }
+  }
+
+  enforce();
+  if (typeof MutationObserver !== 'undefined') {
+    var desk = document.getElementById('desktop');
+    if (desk) {
+      var pending = false;
+      new MutationObserver(function (muts) {
+        if (pending) return;
+        for (var i = 0; i < muts.length; i++) {
+          var m = muts[i];
+          if (m.type === 'childList' || m.type === 'attributes') { pending = true; break; }
+        }
+        if (!pending) return;
+        requestAnimationFrame(function () { pending = false; enforce(); });
+      }).observe(desk, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'class'] });
+    }
+  }
+  (window.__svStabilizers = window.__svStabilizers || []).push({
+    id: 'desktop-photo-cover-v49',
+    fn: enforce
+  });
+  window.__svEnforcePhotoCoverV49 = enforce;
+})();
+
+</script>
+<script id="desktop-swipe-feel-v50">
+/* ============================================================
+   Spider-Verse · 移动端翻页手感统一引擎 v50
+   ------------------------------------------------------------
+   根因：
+     1 · 三套触摸处理器叠加：原版两页 touch (bubble) + v5 三页 touch
+         (capture，touchend 里 stopImmediatePropagation 抢断) + v9 滚轮
+         / 鼠标拖拽；v5 豁免卡片编辑器时原版仍会执行，出现误翻页与
+         touchend 被吞。
+     2 · #desktop / .app-grid 的 touch-action 为 auto，横向滑动时浏览器
+         边缘返回 / 橡皮筋与 JS 抢手势；无 preventDefault，抬手还会合成
+         click 误开 App 或误入编辑。
+     3 · 无跟手位移、无松手惯性过渡，且 v26 禁掉 .app-grid 过渡，
+         造成「抬手瞬间硬切」的生硬手感；固定 52px 阈值 + 无冷却，
+         轻碰即翻、连滑跨多屏、边界无阻尼。
+   修复：
+     - 旧版两处 touch 翻页处理器在 window.__v50Swipe 存在时统一让位；
+     - touch-action: pan-y + overscroll-behavior-x: contain；
+     - 单一权威手势引擎：轴锁定 / 速度+距离双阈值 / 每手势最多一屏 /
+       60ms 防抖冷却 / 边界 0.22 阻尼 / 跟手 translate3d / 220ms 惯性归位；
+     - commit 后抑制合成 click，豁免编辑器、输入框与横向芯片流；
+     - 仅在桌面可见且无 App 覆盖时接管，滚轮与鼠标拖拽维持原状。
+   可整层回滚：删除 id 为 desktop-swipe-feel-v50 的 script 标签即可
+   （旧两处处理器发现 __v50Swipe 不存在会自动恢复）。
+   ============================================================ */
+(function () {
+  'use strict';
+  var STYLE_ID = 'desktop-swipe-feel-v50-style';
+  var css = `
+#desktop,
+#desktop .app-grid {
+  touch-action: pan-y !important;
+  overscroll-behavior-x: contain !important;
+  overscroll-behavior-y: contain !important;
+  -webkit-overflow-scrolling: touch;
+}
+#desktop .app-grid {
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+#desktop .app-grid.v50-dragging {
+  transition: none !important;
+}
+#desktop .app-grid.v50-settling {
+  transition: transform .22s cubic-bezier(.22, 1, .36, 1) !important;
+}
+`;
+  var styleEl = document.getElementById(STYLE_ID) || document.createElement('style');
+  styleEl.id = STYLE_ID;
+  styleEl.textContent = css;
+  if (!styleEl.parentNode) document.head.appendChild(styleEl);
+
+  var desktop = document.getElementById('desktop');
+  var appView = document.getElementById('appView');
+  var grid = desktop && desktop.querySelector('.app-grid');
+  if (!desktop || !grid) return;
+
+  var PAGE_COUNT = 3;
+  var COOLDOWN = 60;
+  var threshold = 72;
+  var flickDistance = 28;
+  var flickSpeed = 0.35; // px/ms
+  var host = desktop.parentElement || document;
+
+  var st = null;
+  var lastCommit = 0;
+  var suppressClick = null;
+  var settleTimer = 0;
+
+  function pageNum() {
+    var n = parseInt(localStorage.getItem('sv_desktop_page') || '0', 10);
+    return isFinite(n) && n >= 0 && n < PAGE_COUNT ? n : 0;
+  }
+  function width() {
+    return grid.clientWidth || desktop.clientWidth || 390;
+  }
+  function desktopVisible() {
+    return !desktop.hidden &&
+      desktop.classList.contains('active') &&
+      (!appView || !appView.classList.contains('active'));
+  }
+  function isExempt(target) {
+    return !target || !target.closest || !!target.closest(
+      '#iwCardEditor, #iwPFEditor, .__desktop_editor, .desk-edit-widget, ' +
+      'input, textarea, select, [contenteditable], ' +
+      '.v20-chip-flow, .v20-city-flow, [data-v50-no-swipe]'
+    );
+  }
+  function resetTransform(animate) {
+    grid.classList.remove('v50-dragging');
+    if (animate) {
+      grid.classList.add('v50-settling');
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(function () { grid.classList.remove('v50-settling'); }, 240);
+    } else {
+      grid.classList.remove('v50-settling');
+    }
+    grid.style.transform = 'translate3d(0, 0, 0)';
+  }
+  function applyOffset(dx, w) {
+    var cur = pageNum();
+    var next = dx < 0 ? cur + 1 : cur - 1;
+    var edge = next < 0 || next >= PAGE_COUNT;
+    var offset = dx * (edge ? 0.22 : 0.82);
+    var limit = w * 0.55;
+    if (offset > limit) offset = limit;
+    if (offset < -limit) offset = -limit;
+    grid.classList.add('v50-dragging');
+    grid.classList.remove('v50-settling');
+    grid.style.transform = 'translate3d(' + offset.toFixed(1) + 'px, 0, 0)';
+  }
+
+  host.addEventListener('touchstart', function (e) {
+    if (!desktopVisible() || e.touches.length !== 1 || isExempt(e.target)) {
+      st = null;
+      return;
+    }
+    var t = e.touches[0];
+    st = {
+      id: t.identifier,
+      target: e.target,
+      sx: t.clientX,
+      sy: t.clientY,
+      t: Date.now(),
+      axis: null,
+      dx: 0,
+      vx: 0,
+      w: width()
+    };
+    threshold = Math.min(72, st.w * 0.18);
+  }, { capture: true, passive: true });
+
+  host.addEventListener('touchmove', function (e) {
+    if (!st || !desktopVisible()) return;
+    var t = null;
+    for (var i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === st.id) { t = e.touches[i]; break; }
+    }
+    if (!t) { st = null; return; }
+
+    var dx = t.clientX - st.sx;
+    var dy = t.clientY - st.sy;
+    if (!st.axis) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      st.axis = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'x' : 'y';
+      if (st.axis === 'y') { st = null; return; }
+    }
+    if (st.axis !== 'x') return;
+
+    e.preventDefault();
+    var now = Date.now();
+    var dt = Math.max(1, now - st.t);
+    st.vx = (dx - st.dx) / dt;
+    st.dx = dx;
+    st.t = now;
+    applyOffset(dx, st.w);
+  }, { capture: true, passive: false });
+
+  function finish(e, cancelled) {
+    if (!st) return;
+    var cur = st;
+    st = null;
+    if (cur.axis !== 'x') {
+      resetTransform(false);
+      return;
+    }
+    if (e && e.cancelable) e.preventDefault();
+
+    var dir = cur.dx < 0 ? 1 : -1;
+    var target = pageNum() + dir;
+    var pass = Math.abs(cur.dx) >= threshold ||
+      (Math.abs(cur.dx) >= flickDistance && Math.abs(cur.vx) >= flickSpeed);
+    var commit = !cancelled && pass &&
+      Date.now() - lastCommit >= COOLDOWN &&
+      target >= 0 && target < PAGE_COUNT;
+
+    if (commit) {
+      lastCommit = Date.now();
+      suppressClick = { until: lastCommit + 140, target: cur.target };
+      if (typeof window.__v51Transition === 'function' &&
+          window.__v51Transition(target, dir, cur.dx)) {
+        return;
+      }
+      if (typeof window.__v5GotoPage === 'function') window.__v5GotoPage(target);
+      else localStorage.setItem('sv_desktop_page', String(target));
+    }
+    resetTransform(true);
+  }
+
+  host.addEventListener('touchend', function (e) { finish(e, false); },
+    { capture: true, passive: false });
+  host.addEventListener('touchcancel', function (e) { finish(e, true); },
+    { capture: true, passive: false });
+
+  /* 横滑后浏览器可能补发合成 click，仅吞掉起点元素 140ms 内的那一次 */
+  host.addEventListener('click', function (e) {
+    if (!suppressClick) return;
+    var s = suppressClick;
+    suppressClick = null;
+    if (Date.now() < s.until && s.target && e.target &&
+        (e.target === s.target || s.target.contains(e.target))) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, { capture: true, passive: false });
+
+  window.__v50Swipe = true;
+  window.__v50SwipeState = function () {
+    return { active: !!st, axis: st && st.axis, dx: st && st.dx, lastCommit: lastCommit };
+  };
+})();
+</script>
+<script id="desktop-page-transition-msg-preview-v51">
+/* ============================================================
+   Spider-Verse · 桌面切屏衔接 + 信息组件消息预览 v51
+   ------------------------------------------------------------
+   1 · 切屏衔接：离场页快照与入场页同步平移（从跟手位移无缝
+       延续），分页点 / 滚轮 / 鼠标拖拽切屏同样具备双页衔接；
+       快照去除全部 id 与内联事件、禁交互、动画结束即回收。
+   2 · 信息组件预览：
+       - 有未读：优先展示未读联系人（未读数降序、时间倒序），
+         每条取最新一条未读的对方消息；
+       - 无未读：按联系人列表顺序展示前三位联系人的最新消息，
+         无记录显示「暂无消息」，三行结构稳定不跳动；
+       - 同步桌面信息未读角标与 Dock 角标，幂等接管旧刷新回写。
+   可整层回滚：删除 id 为 desktop-page-transition-msg-preview-v51
+   的 script 标签；并清除 v50 finish 中的 __v51Transition 调用。
+   ============================================================ */
+(function () {
+  'use strict';
+  var STYLE_ID = 'desktop-page-transition-msg-preview-v51-style';
+  var css = `
+/* ---------- A · 双页无缝衔接 ---------- */
+#desktop .v51-ghost {
+  position: absolute !important;
+  margin: 0 !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  contain: layout style paint !important;
+  will-change: transform !important;
+  transform: translate3d(0, 0, 0);
+}
+#desktop .app-grid.v51-anim,
+#desktop .v51-ghost.v51-anim {
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1) !important;
+}
+/* ---------- B · 信息组件三行稳定预览 ---------- */
+#desktop .ios-widget--messages .iw-preview {
+  gap: 4px !important;
+  padding-top: 4px !important;
+  overflow: hidden !important;
+}
+#desktop .ios-widget--messages .iw-line {
+  padding: 3px 0 !important;
+}
+#desktop .ios-widget--messages .iw-line-name {
+  font-size: 9.5px !important;
+  line-height: 1.25 !important;
+}
+#desktop .ios-widget--messages .iw-line-text {
+  font-size: 10px !important;
+  line-height: 1.35 !important;
+  -webkit-line-clamp: 1 !important;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+`;
+  var styleEl = document.getElementById(STYLE_ID) || document.createElement('style');
+  styleEl.id = STYLE_ID;
+  styleEl.textContent = css;
+  if (!styleEl.parentNode) document.head.appendChild(styleEl);
+
+  var desktop = document.getElementById('desktop');
+  var appView = document.getElementById('appView');
+  var grid = desktop && desktop.querySelector('.app-grid');
+  if (!desktop || !grid) return;
+
+  var PAGE_COUNT = 3;
+  var DURATION = 240;
+  var ghost = null;
+  var cleanupTimer = 0;
+  var rawGoto = typeof window.__v5GotoPage === 'function' ? window.__v5GotoPage : null;
+  var inRawGoto = false;
+
+  function pageNum() {
+    var n = parseInt(localStorage.getItem('sv_desktop_page') || '0', 10);
+    return isFinite(n) && n >= 0 && n < PAGE_COUNT ? n : 0;
+  }
+  function desktopVisible() {
+    return !desktop.hidden &&
+      desktop.classList.contains('active') &&
+      (!appView || !appView.classList.contains('active'));
+  }
+  function cleanup() {
+    clearTimeout(cleanupTimer);
+    if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
+    ghost = null;
+    grid.classList.remove('v51-anim', 'v50-dragging', 'v50-settling');
+    grid.style.transform = 'translate3d(0, 0, 0)';
+  }
+  function callRawGoto(p) {
+    if (!rawGoto) {
+      localStorage.setItem('sv_desktop_page', String(p));
+      return;
+    }
+    inRawGoto = true;
+    try { rawGoto(p); } finally { inRawGoto = false; }
+  }
+  function makeGhost(fromOffset) {
+    var g = grid.cloneNode(true);
+    g.removeAttribute('id');
+    g.classList.remove('v50-dragging', 'v50-settling', 'v51-anim');
+    g.classList.add('v51-ghost');
+    g.setAttribute('aria-hidden', 'true');
+    g.style.left = grid.offsetLeft + 'px';
+    g.style.top = grid.offsetTop + 'px';
+    g.style.width = grid.offsetWidth + 'px';
+    g.style.height = grid.offsetHeight + 'px';
+    g.style.transform = 'translate3d(' + fromOffset + 'px, 0, 0)';
+    g.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
+    g.querySelectorAll('*').forEach(function (n) {
+      for (var i = n.attributes.length - 1; i >= 0; i--) {
+        if (/^on/i.test(n.attributes[i].name)) n.removeAttribute(n.attributes[i].name);
+      }
+    });
+    desktop.appendChild(g);
+    return g;
+  }
+  function transition(target, dir, fromOffset) {
+    var cur = pageNum();
+    if (target === cur || target < 0 || target >= PAGE_COUNT || !desktopVisible()) {
+      cleanup();
+      return false;
+    }
+    cleanup();
+    var w = grid.offsetWidth || desktop.clientWidth || 390;
+    var start = Number(fromOffset) || 0;
+    ghost = makeGhost(start);
+    callRawGoto(target);
+    grid.style.transform = 'translate3d(' + (start + dir * w) + 'px, 0, 0)';
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (!ghost) return;
+        grid.classList.add('v51-anim');
+        ghost.classList.add('v51-anim');
+        grid.style.transform = 'translate3d(0, 0, 0)';
+        ghost.style.transform = 'translate3d(' + (-dir * w) + 'px, 0, 0)';
+      });
+    });
+    cleanupTimer = setTimeout(cleanup, DURATION + 40);
+    return true;
+  }
+
+  /* 统一接管 __v5GotoPage：分页点 / 滚轮 / 鼠标拖拽 / 程序调用均带衔接 */
+  window.__v5GotoPage = function (p) {
+    var target = Math.min(PAGE_COUNT - 1, Math.max(0, Number(p) || 0));
+    if (inRawGoto) return rawGoto ? rawGoto(target) : undefined;
+    var cur = pageNum();
+    if (target === cur) return callRawGoto(target);
+    if (!transition(target, target > cur ? 1 : -1, 0)) return callRawGoto(target);
+  };
+  /* 供 v50 手势 commit 调用：从当前跟手位移延续双页衔接 */
+  window.__v51Transition = transition;
+
+  /* 分页点由 v5 闭包内本地 gotoPage 处理，需在此捕获拦截以接入衔接 */
+  var dots = desktop.querySelector('.ios-page-dots');
+  if (dots) {
+    dots.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-goto-page]');
+      if (!b) return;
+      var target = Number(b.getAttribute('data-goto-page'));
+      var cur = pageNum();
+      if (target === cur || target < 0 || target >= PAGE_COUNT) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      transition(target, target > cur ? 1 : -1, 0);
+    }, { capture: true, passive: false });
+  }
+
+  /* ============================================================
+     信息组件消息预览
+     ============================================================ */
+  var lastSig = '';
+  var lastUnread = -1;
+  var syncing = false;
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function msgText(m) {
+    return String((m && (m.text || m.content || m.msg || m.message)) || '')
+      .replace(/^\[[^\]]+\]\s*/, '').replace(/\s+/g, ' ').trim();
+  }
+  function msgAt(m) {
+    return (m && (m.ts || m.timestamp || m.at)) || 0;
+  }
+  function unreadOf(name) {
+    try {
+      if (typeof store === 'undefined' || typeof store.getUnread !== 'function') return 0;
+      if (name === '彼得·帕克' && typeof isLockedPeter === 'function' && isLockedPeter()) return 0;
+      return Math.max(0, Number(store.getUnread(name)) || 0);
+    } catch (e) { return 0; }
+  }
+  function readLenOf(name) {
+    try {
+      if (typeof store === 'undefined' || typeof store.getReadState !== 'function') return 0;
+      return Number(store.getReadState()[name]) || 0;
+    } catch (e) { return 0; }
+  }
+  function updatePreview() {
+    var prev = document.getElementById('iwMsgPreview');
+    if (!prev || typeof store === 'undefined' || typeof store.getChats !== 'function') return;
+    var chats = store.getChats() || {};
+    var contacts = typeof store.getContacts === 'function' ? (store.getContacts() || []) : [];
+    var contactNames = contacts.map(function (c) { return c && c.name; }).filter(Boolean);
+    var allNames = contactNames.slice();
+    Object.keys(chats).forEach(function (n) { if (allNames.indexOf(n) < 0) allNames.push(n); });
+
+    var unreadRows = [];
+    var latestOf = {};
+    var unreadTotal = 0;
+
+    allNames.forEach(function (name) {
+      var arr = Array.isArray(chats[name]) ? chats[name] : [];
+      if (!arr.length) return;
+      var unread = unreadOf(name);
+      var readLen = readLenOf(name);
+      var lastText = '', lastAt = 0;
+      for (var i = arr.length - 1; i >= 0; i--) {
+        if (msgText(arr[i])) { lastText = msgText(arr[i]); lastAt = msgAt(arr[i]); break; }
+      }
+      latestOf[name] = { name: name, text: lastText.slice(0, 60), at: lastAt, unread: 0 };
+      if (unread > 0) {
+        var unreadText = '';
+        for (var u = arr.length - 1; u >= Math.max(0, readLen); u--) {
+          if (arr[u] && arr[u].role === 'them' && msgText(arr[u])) {
+            unreadText = msgText(arr[u]);
+            break;
+          }
+        }
+        unreadRows.push({
+          name: name,
+          text: (unreadText || lastText).slice(0, 60),
+          unread: unread,
+          at: lastAt
+        });
+        unreadTotal += unread;
+      }
+    });
+
+    /* 未读角标与 Dock 同步 */
+    if (unreadTotal !== lastUnread) {
+      lastUnread = unreadTotal;
+      var iwUnread = document.getElementById('iwUnread');
+      if (iwUnread) {
+        iwUnread.textContent = unreadTotal > 99 ? '99+' : String(unreadTotal);
+        iwUnread.classList.toggle('is-alert', unreadTotal > 0);
+      }
+      var badge = document.querySelector('.app-icon[data-app="messages"] .ios-badge, #dock .app-icon[data-app="messages"] .ios-badge');
+      if (badge) {
+        badge.textContent = unreadTotal > 99 ? '99+' : String(unreadTotal);
+        badge.hidden = unreadTotal <= 0;
+      }
+    }
+
+    var rows;
+    if (unreadRows.length) {
+      /* 有未读：未读数降序，同组按最新消息时间倒序，最多 3 行 */
+      unreadRows.sort(function (a, b) {
+        if (a.unread !== b.unread) return b.unread - a.unread;
+        return (b.at || 0) - (a.at || 0);
+      });
+      rows = unreadRows.slice(0, 3);
+    } else {
+      /* 无未读：联系人列表前三位各自的最新消息，无记录保留占位 */
+      rows = contactNames.slice(0, 3).map(function (name) {
+        return latestOf[name] || { name: name, text: '暂无消息', unread: 0, at: 0 };
+      });
+    }
+
+    var sig = rows.map(function (r) { return r.name + '|' + r.unread + '|' + r.text; }).join('~~');
+    var domSig = Array.prototype.map.call(prev.children, function (el) {
+      var n = el.querySelector('.iw-line-name'), t = el.querySelector('.iw-line-text');
+      var u = el.classList.contains('iw-line-unread') ? (Number(el.getAttribute('data-unread')) || 1) : 0;
+      return (n ? n.textContent : '') + '|' + u + '|' + (t ? t.textContent : '');
+    }).join('~~');
+    if (sig === lastSig && domSig === lastSig) return;
+    lastSig = sig;
+    syncing = true;
+    try {
+      prev.innerHTML = rows.length
+        ? rows.map(function (r) {
+            return '<div class="iw-line' + (r.unread > 0 ? ' iw-line-unread' : '') + '"' +
+              (r.unread > 0 ? ' data-unread="' + r.unread + '"' : '') + '>' +
+              '<span class="iw-line-name">' + escHtml(r.name) + '</span>' +
+              '<span class="iw-line-text">' + escHtml(r.text) + '</span></div>';
+          }).join('')
+        : '<div class="iw-empty">暂无新消息</div>';
+    } finally {
+      setTimeout(function () { syncing = false; }, 0);
+    }
+  }
+
+  updatePreview();
+  setTimeout(updatePreview, 300);
+  setTimeout(updatePreview, 1200);
+  setInterval(updatePreview, 1500);
+  window.addEventListener('focus', function () { setTimeout(updatePreview, 60); });
+
+  var prevEl = document.getElementById('iwMsgPreview');
+  if (prevEl && typeof MutationObserver !== 'undefined') {
+    var mo = new MutationObserver(function () { if (!syncing) updatePreview(); });
+    mo.observe(prevEl, { childList: true });
+  }
+  (window.__svStabilizers = window.__svStabilizers || []).push({
+    id: 'desktop-page-transition-msg-preview-v51',
+    fn: updatePreview
+  });
+  window.__svUpdateMsgPreviewV51 = updatePreview;
+})();
 </script>
 </body>
 </html>
