@@ -8192,7 +8192,7 @@ function renderSideQuestBody(body, q) {
     const optsEl = body.querySelector("#sqOptions");
     const opts = (q.options || "").split('\n').filter(l => /^[A-D][\.\、]/.test(l.trim()));
     optsEl.innerHTML = opts.map(o =>
-      `<button class="btn ghost" style="margin-bottom:8px;text-align:left;white-space:normal;word-break:break-word;" onclick="window.advanceSideQuest('${q.id}', '${esc(o).replace(/'/g, "\\'")}')">${esc(o)}</button>`
+      `<button class="btn ghost story-opt-btn" style="margin-bottom:8px;text-align:left;white-space:normal;word-break:break-word;" onclick="window.advanceSideQuest('${q.id}', '${esc(o).replace(/'/g, "\\'")}')">${esc(o)}</button>`
     ).join("");
 
     // 自定义行动
@@ -17638,7 +17638,7 @@ ${(() => {
         <button class="btn ghost" style="flex:1" onclick="window.goBackTurn()" ${(store.getState().history && store.getState().history.length) ? "" : "disabled"}>↩ 回到上一回合</button>
       </div>
       <div class="story-content" style="word-break:break-word;">${formatDialogue(s.currentStory)}</div>
-      ${opts.map(o=>`<button class="btn ghost" style="margin-bottom:8px;text-align:left;white-space:normal;word-break:break-word;" onclick="window.selectOption('${esc(o)}')">${esc(o)}</button>`).join('')}
+      ${opts.map(o=>`<button class="btn ghost story-opt-btn" style="margin-bottom:8px;text-align:left;white-space:normal;word-break:break-word;" onclick="window.selectOption('${esc(o)}')">${esc(o)}</button>`).join('')}
       <div class="card">
   <input id="customAct" placeholder="自定义行动... 用（括号）可跳出剧情下达干预指令" style="width:100%;padding:10px;margin-bottom:8px">
   <div class="row" style="gap:8px;">
@@ -19222,15 +19222,15 @@ body.querySelector("#genMapBtn").onclick = renderMap;
 
       optsEl.innerHTML = opts.map(o => {
         const safe = String(o).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/\n/g, " ");
-        return '<button class="btn ghost" style="margin-bottom:8px;text-align:left;white-space:normal;word-break:break-word;width:100%;" onclick="window.resolvePatrolOption(\'' + safe + '\')">' + esc(o) + '</button>';
+        return '<button class="btn ghost story-opt-btn" style="margin-bottom:8px;text-align:left;white-space:normal;word-break:break-word;width:100%;" onclick="window.resolvePatrolOption(\'' + safe + '\')">' + esc(o) + '</button>';
       }).join("");
 
       if (!opts.length) {
         // 兜底：AI 没按格式返回选项
         optsEl.innerHTML = `
-          <button class="btn ghost" style="margin-bottom:8px;text-align:left;" onclick="window.resolvePatrolOption('（继续处理现场）')">继续处理现场</button>
-          <button class="btn ghost" style="margin-bottom:8px;text-align:left;" onclick="window.resolvePatrolOption('（先观察四周）')">先观察四周</button>
-          <button class="btn ghost" style="margin-bottom:8px;text-align:left;" onclick="window.resolvePatrolOption('（撤离现场，叫警察）')">撤离现场，叫警察</button>
+          <button class="btn ghost story-opt-btn" style="margin-bottom:8px;text-align:left;" onclick="window.resolvePatrolOption('（继续处理现场）')">继续处理现场</button>
+          <button class="btn ghost story-opt-btn" style="margin-bottom:8px;text-align:left;" onclick="window.resolvePatrolOption('（先观察四周）')">先观察四周</button>
+          <button class="btn ghost story-opt-btn" style="margin-bottom:8px;text-align:left;" onclick="window.resolvePatrolOption('（撤离现场，叫警察）')">撤离现场，叫警察</button>
         `;
       }
     }
@@ -45901,6 +45901,47 @@ body { background: var(--bg) !important; }
   });
 })();
 </script>
+<!-- ===== 长剧情选项排版兜底：解除 v34 全局 nowrap 与 v14/v22 居中 flex 造成的溢出 ===== -->
+<style id="story-options-wrap-fix">
+/* 用若干不存在的 ID 抬高选择器权重，压过 v14/v22/v34 的高权重 !important 规则 */
+#appView #appBody button.story-opt-btn:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody button.th-option-btn:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody button.dt-opt:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody button.sch-event-opt:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody button.sch-q-opt:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody button.v14-wrap-safe:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody #sqOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody #patrolOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody #thOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody #dtOpts button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+button.insp-opt:not(#__so1):not(#__so2):not(#__so3),
+button.pov-opt:not(#__so1):not(#__so2):not(#__so3) {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  white-space: normal !important;
+  word-break: break-word !important;
+  overflow-wrap: anywhere !important;
+  word-wrap: break-word !important;
+  line-break: auto !important;
+  overflow: visible !important;
+  text-align: left !important;
+  justify-content: flex-start !important;
+  font-size: 12px !important;
+  line-height: 1.55 !important;
+  padding: 10px 12px !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+#appView #appBody #sqOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody #patrolOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody #thOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
+#appView #appBody #dtOpts button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6) {
+  margin-bottom: 8px !important;
+}
+</style>
 </body>
 </html>
 <!-- 注：部分内容可能由AI生成 -->
