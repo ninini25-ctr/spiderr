@@ -15793,8 +15793,9 @@ if (needSave) {
 const displayPosts = posts.filter(p => p.feed === this.currentTab);
 
       const twCount = parseInt(localStorage.getItem("sv_tw_refresh_count") || "6") || 6;
+      /* v44：两套时间线的推文一次性渲染并按 data-feed 归属显示，切「正在关注」只切换容器类，不重建 DOM */
       body.innerHTML = `
-        <div class="tw-wrap">
+        <div class="tw-wrap tw-tab-${this.currentTab}">
           <div class="tw-tabs">
             <div class="tw-tab ${this.currentTab==='foryou'?'active':''}" data-tab="foryou">为你推荐</div>
             <div class="tw-tab ${this.currentTab==='following'?'active':''}" data-tab="following">正在关注</div>
@@ -15809,19 +15810,46 @@ const displayPosts = posts.filter(p => p.feed === this.currentTab);
             <span style="font-size:10px;opacity:.7;">（越多越慢）</span>
           </div>
           ${displayPosts.length === 0 ? `
-            <div class="tw-empty">
+            <div class="tw-empty" data-feed="${this.currentTab}">
               ${this.currentTab === 'following'
                 ? '你关注的人还没有发帖。去「为你推荐」看看，或刷新。'
                 : '暂无推文，点击右上角刷新。'}
             </div>
-          ` : displayPosts.map(p => this.renderTweet(p)).join("")}
+          ` : ''}
+          ${posts.map(p => this.renderTweet(p)).join("")}
         </div>
       `;
 
       body.querySelectorAll(".tw-tab").forEach(el => {
         el.onclick = () => {
-          this.currentTab = el.dataset.tab;
-          this.render(body);
+          const tab = el.dataset.tab;
+          if (!tab || this.currentTab === tab) return;
+          this.currentTab = tab;
+          body.querySelectorAll(".tw-tab").forEach(t => t.classList.toggle("active", t.dataset.tab === tab));
+          const wrap = body.querySelector(".tw-wrap");
+          if (wrap) {
+            wrap.classList.toggle("tw-tab-foryou", tab === "foryou");
+            wrap.classList.toggle("tw-tab-following", tab === "following");
+          }
+          /* 空态提示只在对应时间线为空时出现 */
+          let empty = wrap && wrap.querySelector(".tw-empty");
+          if (wrap) {
+            const has = posts.some(p => p.feed === tab);
+            if (!has) {
+              if (!empty) {
+                empty = document.createElement("div");
+                empty.className = "tw-empty";
+                empty.setAttribute("data-feed", tab);
+                empty.textContent = tab === 'following'
+                  ? '你关注的人还没有发帖。去「为你推荐」看看，或刷新。'
+                  : '暂无推文，点击右上角刷新。';
+                wrap.appendChild(empty);
+              }
+              empty.setAttribute("data-feed", tab);
+            } else if (empty) {
+              empty.remove();
+            }
+          }
         };
       });
 
@@ -15853,7 +15881,7 @@ const displayPosts = posts.filter(p => p.feed === this.currentTab);
       const moreCount = Math.max(0, comments.length - 2);
 
       return `
-      <div class="tw-tweet" data-id="${pid}">
+      <div class="tw-tweet" data-id="${pid}" data-feed="${esc(p.feed || "foryou")}">
         ${isRetweeted ? `<div class="tw-retweet-hint">🔁 ${esc(p.retweetedBy)} 转帖</div>` : ""}
         <div class="tw-tweet-inner">
           <div class="tw-avatar">${esc(avatarChar)}</div>
@@ -16319,14 +16347,17 @@ res.split('\n').filter(l => l.includes('|||')).forEach(line => {
   }
 }
 
-// ===== 第二步：陌生人评论（5 条）=====
+// ===== 第二步：陌生人评论（按评论数量区间预设动态生成）=====
+  const _v43Range = window.__svSocialControlsV43 ? window.__svSocialControlsV43.config('twitter') : { min: 5, max: 8 };
+  const _v43TargetTotal = _v43Range.min + Math.floor(Math.random() * (_v43Range.max - _v43Range.min + 1));
+  const _v43StrangerTarget = Math.max(1, Math.min(12, _v43TargetTotal - contactComments.length));
   let strangerComments = [];
   try {
     const strangerPrompt = buildSystem(`${dateHint}推特发帖人是「${postName}」，内容：“${postText}”。
 ${buildBlacklistBanText([...banNames, ...contactsList])}
 
 【任务】
-生成 5 条来自世界各地陌生网友的热门神评（禁止出现发帖人、联系人及蜘蛛侠账号）。
+生成 ${_v43StrangerTarget} 条来自世界各地陌生网友的热门神评（禁止出现发帖人、联系人及蜘蛛侠账号）。
 【语言铁律】评论内容必须 100% 纯中文，可夹少量英文口头词；禁止整句外文，禁止"外文原文（中文翻译）"格式。
 格式：网名(国家) ||| 评论内容`, "twitter");
 
@@ -16348,17 +16379,24 @@ ${buildBlacklistBanText([...banNames, ...contactsList])}
     console.warn("陌生人评论生成失败:", e);
   }
 
-  if (strangerComments.length < 5) {
+  if (strangerComments.length < _v43StrangerTarget) {
     const fillerPool = [
       { user: "queens_boy(美)", text: "😂这是真的吗？" },
       { user: "nyc_gossip(美)", text: "纽约人路过，笑死" },
       { user: "tokyo_ya(日)", text: "这是真的吗？👀" },
       { user: "paris_chic(法)", text: "哎呀，这可太有画面感了" },
-      { user: "brooklyn_vibes(美)", text: "楼主是懂什么叫社交尴尬的 💯" }
+      { user: "brooklyn_vibes(美)", text: "楼主是懂什么叫社交尴尬的 💯" },
+      { user: "midtown_kid(美)", text: "我同学也这么说 🤣" },
+      { user: "london_fog(英)", text: "一如既往地离谱 🍵" },
+      { user: "seoul_night(韩)", text: "太厉害了吧 🔥" },
+      { user: " queens_cafe(美)", text: "这条评论比我一天说的话都多" },
+      { user: "harlem_jazz(美)", text: "先马住，等会儿回来看后续 👀" },
+      { user: "uptown_bus(美)", text: "懂了，但没完全懂" },
+      { user: "brooklyn_rain(美)", text: "笑得我地铁都坐过站了" }
     ];
-    strangerComments = strangerComments.concat(fillerPool.slice(0, 5 - strangerComments.length));
+    strangerComments = strangerComments.concat(fillerPool.slice(0, _v43StrangerTarget - strangerComments.length));
   }
-  strangerComments = strangerComments.slice(0, 5);
+  strangerComments = strangerComments.slice(0, _v43StrangerTarget);
 
   // ===== 第三步：楼主作为【楼中楼】回复互动 =====
   // 楼主（如彼得）不在外层当小丑单独发主评，而是挑一条最扎心/最具互动性的评论进行楼中楼回复
@@ -16456,11 +16494,17 @@ try { window.triggerPostReactionSMS(newPost.text, "twitter"); } catch(e){}
    async refresh(body) {
       const isFollowing = this.currentTab === "following";
       const twCount = parseInt(localStorage.getItem("sv_tw_refresh_count") || "6") || 6;
+      const _v43Cfg = window.__svSocialControlsV43 ? window.__svSocialControlsV43.config('twitter') : { min: 5, max: 8, posters: [] };
+      const v43PosterRule = _v43Cfg.posters.length ? `
+【指定发贴联系人 · 最高优先级铁律】
+本次全部 ${twCount} 条推文的发帖人**必须且只能**是以下指定联系人：${_v43Cfg.posters.join("、")}（写中文原名）。
+绝对禁止复联成员、随机网友、陌生人或名单外任何人作为发帖人；名单内每人尽量各发 1 条。
+` : "";
       try {
         const sNow = store.getState();
         const phase = WORLD.timeline[sNow.anchor] || WORLD.timeline[0];
         const dateHint = `【当前游戏内日期】${sNow.gameYear}年${sNow.gameMonth}月${sNow.gameDay}日。\n\n`;
-        const contactsList = store.getContacts().filter(c => !c.isGroup && !/^群聊\s*·/.test(c.name || "")).map(c => c.name).join("、");
+        const contactsList = (_v43Cfg.posters.length ? _v43Cfg.posters.join("、") : store.getContacts().filter(c => !c.isGroup && !/^群聊\s*·/.test(c.name || "")).map(c => c.name).join("、"));
         const myName = store.getProfile().name || "Me";
 
         let followingPrompt = "";
@@ -16554,6 +16598,7 @@ ${isSpellActiveNow() ? `
 5. 可以出现"蜘蛛侠的目击视频""蜘蛛侠救了谁"等匿名讨论。
 ` : ""}
 ${followingPrompt}
+${v43PosterRule}
 ${buildBlacklistBanText([myName])}
 
 【语言铁律 · 违反即失败】
@@ -16562,8 +16607,8 @@ ${buildBlacklistBanText([myName])}
 - 网名与 @账号 保持英文/原样即可，仅正文与评论内容用中文。
 
 【每条推文必须包含】
-1. **固定 5-8 条评论**（不是 2 条，是 5 到 8 条随机网友的评论）。
-2. 评论者名用"英文网名(国家/语言)"标识。
+1. **固定 ${_v43Cfg.min}-${_v43Cfg.max} 条评论**（严格按此区间生成，不要多也不要少）。
+2. 评论者名用"英文网名(国家/语言)"标识；指定发帖人模式下，评论者可包含其他联系人或网友，但**发帖人必须来自指定名单**。
 3. 评论内容真实、有网感，可以互怼、玩梗、抢热评，全部中文。
 
 【绝对禁止 · 违反即失败】
@@ -16572,9 +16617,9 @@ ${buildBlacklistBanText([myName])}
 - 发帖人名字必须干净，只写名字本身。
 
 【格式 · 严格 · 每行一条】
-发帖人名字 ||| @账号 ||| 正文 ||| 点赞数 ||| 评论者1:评论内容 ;; 评论者2:评论内容 ;; 评论者3:评论内容 ;; 评论者4:评论内容 ;; 评论者5:评论内容
+发帖人名字 ||| @账号 ||| 正文 ||| 点赞数 ||| 评论者1:评论内容 ;; 评论者2:评论内容 ;; 评论者3:评论内容
 
-注意：评论之间必须用 " ;;" 分隔，且**至少 5 条评论**。`, "twitter");
+注意：评论之间必须用 " ;;" 分隔，且**每条推文严格 ${_v43Cfg.min}~${_v43Cfg.max} 条评论**。`, "twitter");
 
         const res = await callAI([{ role: "user", content: isFollowing ? "刷新正在关注" : "刷新为你推荐" }], sysPrompt);
         // ★ 代码级兜底过滤：如果 AI 还是提到了黑名单的人，直接过滤掉
@@ -16583,6 +16628,7 @@ ${buildBlacklistBanText([myName])}
 const spellSafeRes = sanitizeBySpell(safeRes);
         const all = store.getPosts();
         all.twitter = all.twitter || [];
+        const _v43StartLen = all.twitter.length;
 
         // ★ 清理 AI 返回的名字：去掉 "1." "2." "- " 等前缀 + 去掉首尾的 @ 和 x|||
 const stripHandle = (s) => String(s || "").trim().replace(/^@+/, "").replace(/^@+/, "");
@@ -16624,9 +16670,20 @@ const cleanName = (raw) => {
   likes: parseInt(likes) || 0,
   retweetCount: Math.floor(Math.random() * 500) + 10,
   feed: isFollowing ? "following" : "foryou",
-  comments: this.parseComments(commentsStr || "")
+  comments: window.__svSocialControlsV43
+    ? window.__svSocialControlsV43.clampComments(this.parseComments(commentsStr || ""), 'twitter')
+    : this.parseComments(commentsStr || "")
   });
 });
+
+if (_v43Cfg.posters.length) {
+  const _newCount = all.twitter.length - _v43StartLen;
+  const _allow = window.__svSocialControlsV43.matchNames(_v43Cfg.posters);
+  all.twitter = all.twitter.filter(function (p, k) {
+    if (k < _newCount) return _allow.some(function (n) { return window.__svSocialControlsV43.samePerson(n, p.name); });
+    return true;
+  });
+}
 
 store.setPosts(all);
 this.render(body);
@@ -16669,11 +16726,12 @@ for (let _i = 0; _i < newPosts.length; _i++) {
     // 陌生人：优先用原 AI 生成的，不足 5 条用 mixedStrangers 补
     const origStrangers = (p.comments || []).filter(c => !contactNames.includes(c.user));
     const mergedStrangers = [...origStrangers];
+    const _v43StrangerCap = Math.max(1, _v43Cfg.max - mixedContacts.length);
     for (const s of mixedStrangers) {
-      if (mergedStrangers.length >= 5) break;
+      if (mergedStrangers.length >= _v43StrangerCap) break;
       if (!mergedStrangers.find(x => x.user === s.user)) mergedStrangers.push(s);
     }
-    finalComments.push(...mergedStrangers.slice(0, 5));
+    finalComments.push(...mergedStrangers.slice(0, _v43StrangerCap));
 
     // 写回：★ 保留原有"我"的评论，不让它被覆盖
 const allNow = store.getPosts();
@@ -16687,10 +16745,9 @@ if (idx !== -1) {
   const myComments = oldComments.filter(c => c && (c.user === "我" || c.user === "Me"));
 
   // 最终顺序：我的评论（按原顺序）+ 联系人评论 + 陌生人评论
-  allNow.twitter[idx].comments = [
-    ...myComments,
-    ...finalComments
-  ];
+  allNow.twitter[idx].comments = window.__svSocialControlsV43
+    ? window.__svSocialControlsV43.clampComments([...myComments, ...finalComments], 'twitter')
+    : [...myComments, ...finalComments];
   store.setPosts(allNow);
 }
   } catch (_) {}
@@ -17750,7 +17807,7 @@ instagram: {
     ];
     const contacts = store.getContacts();
     for (const item of nameAliases) {
-      if (item.en.some(k => lower.includes(k))) {
+      if (item.en.concat([item.zh]).some(k => lower.includes(String(k).toLowerCase()))) {
         const c = contacts.find(x => x.name === item.zh);
         if (c && c.refImage) return c.refImage;
       }
@@ -17786,15 +17843,16 @@ body.innerHTML = `<div style="padding:14px">
     <button class="btn" id="igNewPostBtn" style="flex:1">✍️ 发布新帖子</button>
     <button class="btn ghost" id="igRefreshBtn" style="flex:1">🔄 刷新</button>
   </div>
-  <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;color:var(--muted);">
-    <span>每次刷新生成</span>
-    <input id="igCount" type="number" min="1" max="10" value="${igCount}" style="width:56px;text-align:center;padding:6px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);">
-    <span>条（图片默认不生成，点图片再生成）</span>
+  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-bottom:12px;font-size:12px;color:var(--muted);line-height:1.5;">
+    <span style="white-space:nowrap;">每次刷新生成</span>
+    <input id="igCount" type="number" min="1" max="10" value="${igCount}" style="width:48px;height:28px;flex:0 0 auto;text-align:center;padding:4px 2px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);">
+    <span style="white-space:nowrap;">条</span>
+    <span style="flex:0 0 100%;white-space:nowrap;font-size:11px;opacity:.85;">（先输出文字与图片描述，点图片再生成配图）</span>
   </div>
       ${filteredPosts && filteredPosts.length > 0 ? filteredPosts.map((p,i)=>`
       <div class="tweet" data-post-idx="${i}">
         <div class="head" style="position:relative;">
-          <div style="width:36px;height:36px;border-radius:50%;background:#3a3a4d;display:flex;align-items:center;justify-content:center;font-weight:700">${esc((p.name||"?")[0])}</div>
+          <div class="ig-avatar" style="width:38px;height:38px;border-radius:50%;background:color-mix(in srgb, var(--text) 9%, transparent);color:var(--text);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;">${esc(svInitial(svDisplayName({ name: p.name || "?" })))}</div>
           <div style="flex:1;min-width:0;"><div class="name" style="color:var(--text)">${esc(p.name)}</div><div class="handle">${esc(p.handle || '@user')}</div></div>
           ${p.img && p.img !== "ERROR" ? `<button class="ig-more-btn" data-idx="${i}" style="background:none;border:none;color:var(--muted);font-size:22px;font-weight:700;cursor:pointer;padding:0 8px;line-height:1;">…</button>` : ""}
         </div>
@@ -17804,12 +17862,14 @@ body.innerHTML = `<div style="padding:14px">
           const resolved = isIdb ? (_imgCache[raw.slice(4)] || "") : raw;
           const isPlaceholder = (!raw || raw === "ERROR" || raw === "PENDING" || (isIdb && !resolved));
           if (isPlaceholder) {
-            return `<div class="ig-gen-placeholder" data-idx="${i}" style="width:100%;aspect-ratio:1;background:var(--panel-2);display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;margin-bottom:8px;color:var(--muted);cursor:pointer;gap:8px;">
-               <div style="font-size:34px;">🖼️</div>
-               <div style="font-size:13px;">${raw === "ERROR" ? "生成失败 · 点击重试" : "点击生成配图"}</div>
+            const desc = String(p.imgPrompt || "").trim();
+            return `<div class="ig-gen-placeholder" data-idx="${i}" style="width:100%;min-height:148px;background:color-mix(in srgb, var(--panel-2) 78%, transparent);border:1px solid color-mix(in srgb, var(--line) 75%, transparent);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:12px;margin-bottom:8px;color:var(--muted);cursor:pointer;gap:8px;padding:14px 18px;">
+               <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 17l4.8-4.6a1.4 1.4 0 0 1 2 0L14 15.5l2.2-2.1a1.4 1.4 0 0 1 2 0L21 16"/></svg>
+               ${desc ? `<div style="font-size:11.5px;line-height:1.6;color:var(--muted);max-width:100%;white-space:pre-wrap;"><span style="color:var(--accent-2);font-size:10.5px;font-weight:600;letter-spacing:.04em;">图片描述</span> · ${esc(desc)}</div>` : ""}
+               <div style="font-size:11px;color:var(--accent-2);border:1px solid color-mix(in srgb, var(--accent-2) 45%, transparent);padding:4px 12px;border-radius:999px;white-space:nowrap;">${raw === "ERROR" ? "生成失败 · 点击重试" : "点击生成配图"}</div>
              </div>`;
           }
-          return `<img src="${resolved}" class="ig-image" data-idx="${i}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;margin-bottom:8px;display:block; cursor:pointer;">`;
+          return `<img src="${resolved}" class="ig-image" data-idx="${i}" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;margin-bottom:8px;display:block;">`;
        })()}
         <div class="text" style="color:var(--text)">${esc(p.text)}</div>
         <div class="foot"><span>♡ ${p.likes||0}</span></div>
@@ -17839,40 +17899,40 @@ body.innerHTML = `<div style="padding:14px">
 
     // 发布帖子
     body.querySelector("#igNewPostBtn").onclick = async () => {
-      const text = window.svComposeModal ? await window.svComposeModal({ title: "发布动态", subtitle: "配图与评论会随文案自动生成", placeholder: "写一句配文…", max: 220 }) : prompt("发布 Instagram 动态（输入文案）："); 
+      const text = window.svComposeModal ? await window.svComposeModal({ title: "发布动态", subtitle: "先输出文字与图片描述，配图点按后再生成", placeholder: "写一句配文…", max: 220 }) : prompt("发布 Instagram 动态（输入文案）："); 
       if(!text) return;
       
-      body.innerHTML = `<div class="loader"><div class="spin"></div>生成配图与评论...</div>`;
+      body.innerHTML = `<div class="loader"><div class="spin"></div>生成图片描述与评论...</div>`;
       try {
       const myName = store.getProfile().name || "Me";
         const contactsList = store.getContacts().filter(c => !c.isGroup && !/^群聊\s*·/.test(c.name || "")).map(c => c.name).join("、");
+        const _v43My = window.__svSocialControlsV43 ? window.__svSocialControlsV43.config('instagram') : { min: 3, max: 5 };
 
         const sysPrompt = buildSystem(`用户发了 IG 动态，发帖人名字是："${myName}"，文案："${text}"。
 ${buildBlacklistBanText([myName])}
 【要求】
-1. 根据文案生成 1 个英文生图 Prompt。
-2. 生成 3-5 条来自世界各地网友的评论。
+1. 根据文案生成 1 句纯中文图片描述，具体说明配图里的画面、场景与氛围（将作为之后玩家手动点击生图的依据，不要输出英文提示词）。
+2. 生成 ${_v43My.min}-${_v43My.max} 条来自世界各地网友的评论。
 3. **评论者中必须包含以下所有联系人：${contactsList}**（他们必须看到这条动态并留言）。
 4. **绝对禁止让任何网友使用 "${myName}" 这个名字！**
-5. **翻译规则（极重要）**：
-   - 外语评论 → 原文 + （中文翻译）
-   - 评论用中文 → 直接写中文原文，不加括号翻译
+5. 【语言铁律】所有评论内容 100% 纯中文，可夹少量英文口头词；禁止外文原句及「外文（中文翻译）」格式。
 【格式要求】
-英文生图Prompt ||| 网名1(法文) ||| 评论1原文 ||| 评论1中文翻译 ;; 网名2(日文) ||| 评论2原文 ||| 评论2中文翻译 ;; 网名3(英文) ||| 评论3原文 ||| 评论3中文翻译`, "instagram");
+中文图片描述 ||| 网名1 ||| 评论1 ;; 网名2 ||| 评论2 ;; 网名3 ||| 评论3`, "instagram");
         const res = await callAI([{role:"user",content:"生成"}], sysPrompt);
         const parts = res.split('|||').map(s => s.trim());
         const imgPrompt = parts[0];
         const commentsStr = parts.slice(1).join('|||');
         
         const isChinese2 = (s) => /[\u4e00-\u9fa5]/.test(s);
-        const comments = commentsStr.split(';;').map(c => {
+        let comments = commentsStr.split(';;').map(c => {
           const seg = c.split('|||').map(x => x.trim());
           const user = seg[0] || "user";
           const orig = seg[1] || "";
           const trans = seg[2] || "";
-          if (isChinese2(orig) || !trans) return { user, text: orig, replies: [] };
-          return { user, text: `${orig}（${trans}）`, replies: [] };
-        }).filter(x => x.user);
+          const zh = isChinese2(trans) ? trans : (orig || trans);
+          return { user, text: zh, replies: [] };
+        }).filter(x => x.user && x.text);
+        if (window.__svSocialControlsV43) comments = window.__svSocialControlsV43.clampComments(comments, 'instagram');
 
         // ★ 不自动生图，占位，发出后在列表里点图片再生成
 let imgUrl = "PENDING";
@@ -17900,20 +17960,27 @@ try { window.triggerPostReactionSMS(text, "instagram"); } catch(e){}
     // 刷新（AI 随机生成 IG 帖）
     body.querySelector("#igRefreshBtn").onclick = async () => {
   const _n = parseInt(localStorage.getItem("sv_ig_refresh_count") || "5") || 5;
-  body.innerHTML = `<div class="loader"><div class="spin"></div>正在生成 ${_n} 条帖子（图片稍后点击再生成）...</div>`;
+  const _v43Cfg = window.__svSocialControlsV43 ? window.__svSocialControlsV43.config('instagram') : { min: 3, max: 5, posters: [] };
+  body.innerHTML = `<div class="loader"><div class="spin"></div>正在生成 ${_n} 条帖子（先输出文字与图片描述，配图点按再生成）...</div>`;
       try {
         const sNow = store.getState();
         const dateHint = `【当前游戏内日期】${sNow.gameYear}年${sNow.gameMonth}月${sNow.gameDay}日。所有 IG 帖子必须符合这个时间点。\n\n`;
         const myName = store.getProfile().name || "Me";
-        const contactsList = store.getContacts().filter(c => !c.isGroup && !/^群聊\s*·/.test(c.name || "")).map(c => c.name).join("、");
+        const contactsList = (_v43Cfg.posters.length ? _v43Cfg.posters.join("、") : store.getContacts().filter(c => !c.isGroup && !/^群聊\s*·/.test(c.name || "")).map(c => c.name).join("、"));
+        const v43PosterRule = _v43Cfg.posters.length ? `
+【指定发贴联系人 · 最高优先级铁律】
+本次全部 ${_n} 条帖子，发帖人**必须且只能**是以下指定联系人：${_v43Cfg.posters.join("、")}（写中文原名）。
+绝对禁止复联成员、随机 NPC 或名单外任何角色作为发帖人；名单内每人尽量各发 1 条。
+` : "";
         const cfgA = store.get("sv_appearance", {});
         const pPrompts = cfgA.prompts || {};
         const promptHint = `
-【特定角色生图提示词（必须使用）】
-如果是 Peter Parker，生图Prompt 用：${pPrompts.peter || ""}
-如果是 Ned，生图Prompt 用：${pPrompts.ned || ""}
-如果是 MJ，生图Prompt 用：${pPrompts.mj || ""}
-如果是 Aunt May，生图Prompt 用：${pPrompts.may || ""}
+【特定角色画面设定（中文图片描述必须体现）】
+如果是 Peter Parker，画面设定：${pPrompts.peter || ""}
+如果是 Ned，画面设定：${pPrompts.ned || ""}
+如果是 MJ，画面设定：${pPrompts.mj || ""}
+如果是 Aunt May，画面设定：${pPrompts.may || ""}
+（以上设定需转写为自然流畅的纯中文图片描述，不要输出英文提示词）
 `;
 
         // ★ 获取复联成员
@@ -17928,7 +17995,7 @@ try { window.triggerPostReactionSMS(text, "instagram"); } catch(e){}
           avengersIGHint = `
 【复联成员 IG 发帖（本时间点活着且活跃）】
 本阶段活跃的复联成员有：${avengers.join("、")}。
-其中 2~3 条帖子必须由这些复联成员发布（发帖人写中文名，但生图Prompt写英文）。
+其中 2~3 条帖子必须由这些复联成员发布（发帖人写中文名，图片描述也写纯中文）。
 复联成员的 Instagram 人设：
 ${avatarPersona}
 `;
@@ -17946,8 +18013,8 @@ ${avatarPersona}
         }
 
         const igCount = parseInt(localStorage.getItem("sv_ig_refresh_count") || "5") || 5;
-const sysPrompt = buildSystem(`${dateHint}请随机生成 ${igCount} 条 Instagram 帖子（不同发帖人，包含发帖人、文案、生图Prompt、网友评论）。
-${avengersIGHint}
+const sysPrompt = buildSystem(`${dateHint}请随机生成 ${igCount} 条 Instagram 帖子（${_v43Cfg.posters.length ? '仅使用指定发帖人' : '不同发帖人'}，包含发帖人、文案、中文图片描述、网友评论）。
+${_v43Cfg.posters.length ? v43PosterRule : avengersIGHint}
 ${isSpellActiveNow() ? `
 【🕸️ 遗忘魔咒 · 当前世界状态】
 奇异博士的遗忘魔咒已生效四年，全世界都忘记了「彼得·帕克」这个人。
@@ -17964,21 +18031,22 @@ ${isSpellActiveNow() ? `
 ${buildBlacklistBanText([myName])}
 
 【要求】
-1. 其余发帖人可以是：彼得·帕克(Peter Parker)、内德·利兹(Ned Leeds)、MJ(Michelle Jones)、Flash Thompson、随机NPC，名字必须英文。
-2. **严禁使用 "${myName}" 或任何中文字符串作为发帖人名称！**
+1. ${_v43Cfg.posters.length ? `发帖人**必须且只能**使用指定名单：${_v43Cfg.posters.join("、")}（中文原名），不得替换为英文名或其他人。` : `其余发帖人可以是：彼得·帕克(Peter Parker)、内德·利兹(Ned Leeds)、MJ(Michelle Jones)、Flash Thompson、随机NPC，名字必须英文。`}
+2. ${_v43Cfg.posters.length ? `发帖人名字必须与指定名单逐字一致，禁止翻译、改写或使用 "${myName}"。` : `**严禁使用 "${myName}" 或任何中文字符串作为发帖人名称！**`}
 3. 每条文案符合 IG 风格，可包含 emoji、话题标签 #xxx，**文案必须 100% 纯中文**。
-4. 每条评论 3-5 条，**全部纯中文**，禁止外文原句；网名与账号可保留英文。
-5. **每条帖子的评论区，必须包含以下所有联系人：${contactsList}**。
-6. **绝对禁止让任何网友使用 "${myName}" 这个名字！**
+4. 每条帖子必须附 1 句**纯中文图片描述**（具体描绘配图里的主体、场景、光线与氛围，作为之后玩家手动点击生图的依据；禁止英文生图提示词）。
+5. 每条评论 ${_v43Cfg.min}-${_v43Cfg.max} 条，**全部纯中文**，禁止外文原句；网名与账号可保留英文。
+6. **每条帖子的评论区，必须包含以下所有联系人：${contactsList}**。
+7. **绝对禁止让任何网友使用 "${myName}" 这个名字！**
 【语言铁律（极重要）】：
-   - 文案与评论全部纯中文，可夹少量英文口头词；不要任何"外文原文（中文翻译）"或"中文（中文翻译）"括号翻译格式。
+   - 文案、图片描述与评论全部纯中文，可夹少量英文口头词；不要任何"外文原文（中文翻译）"或"中文（中文翻译）"括号翻译格式，图片描述禁止输出英文提示词。
 【特定角色发帖限定】：
     - 内德：配图可以是他的电脑屏幕（代码）、新买的乐高、或者他和朋友的自拍等等其他符合人设的内容。文案要兴奋。
     - MJ：配图可以是黑白的街头摄影、一本正在读的书、或者地下俱乐部的模糊抓拍等等其他符合人设的内容。文案要简短、讽刺、或者带点哲学意味。
 ${promptHint}
 【格式要求 · 严格】
 每条帖子一行，用 ||| 分隔，评论用 ;; 分隔：
-发帖人 ||| 账号 ||| 文案 ||| 英文生图Prompt ||| 评论1网名(语言) ||| 评论1原文 ||| 评论1中文翻译 ;; 评论2网名(语言) ||| 评论2原文 ||| 评论2中文翻译
+发帖人 ||| 账号 ||| 文案 ||| 纯中文图片描述 ||| 评论1网名(语言) ||| 评论1原文 ||| 评论1中文翻译 ;; 评论2网名(语言) ||| 评论2原文 ||| 评论2中文翻译
 最少生成 ${igCount} 行，不要任何解释性文字。`, "instagram");
         const res = await callAI([{role:"user",content:"生成 5 条帖子"}], sysPrompt);
         // ★ 代码级兜底过滤
@@ -17998,7 +18066,7 @@ for (const line of lines.slice(0, igCount)) {
           const imgPrompt = parts[3];
           const commentsStr = parts.slice(4).join('|||');
 
-          const comments = commentsStr.split(';;').map(c => {
+          let comments = commentsStr.split(';;').map(c => {
             const seg = c.split('|||').map(x => x.trim());
             const user = seg[0] || "user";
             const orig = seg[1] || "";
@@ -18006,15 +18074,20 @@ for (const line of lines.slice(0, igCount)) {
             /* v31：评论内容只保留中文，不拼接「外文原文（中文翻译）」 */
             const zh = /[\u4e00-\u9fa5]/.test(trans) ? trans : (orig || trans);
             return { user, text: zh, replies: [] };
-          }).filter(x => x.user);
+          }).filter(x => x.user && x.text);
+          if (window.__svSocialControlsV43) comments = window.__svSocialControlsV43.clampComments(comments, 'instagram');
 
           newPosts.push({ name, handle, text, imgPrompt, comments });
         }
 
-        if (newPosts.length === 0) throw new Error("AI 未按格式返回帖子，请重试");
+        const _allowedIG = _v43Cfg.posters.length ? window.__svSocialControlsV43.matchNames(_v43Cfg.posters) : null;
+        const _validPosts = _allowedIG
+          ? newPosts.filter(np => _allowedIG.some(n => window.__svSocialControlsV43.samePerson(n, np.name)))
+          : newPosts;
+        if (_validPosts.length === 0) throw new Error("AI 未按格式返回帖子，请重试");
 
         // ★ 刷新不再自动生图，图片占位为 PENDING，点击后再单独生成
-const finalPosts = newPosts.map(np => ({
+const finalPosts = _validPosts.map(np => ({
   name: np.name,
   handle: np.handle,
   text: np.text,
@@ -18060,7 +18133,8 @@ const finalPosts = newPosts.map(np => ({
             closeMenu();
             body.innerHTML = `<div class="loader"><div class="spin"></div>重新绘制中...</div>`;
             try {
-              const newImgUrl = await generateImage(post.imgPrompt);
+              const ref = apps.instagram.findRefByPrompt(post.imgPrompt);
+              const newImgUrl = await generateImage(post.imgPrompt, ref);
               const stored = await persistImageToIdb(newImgUrl);   // ★ 转存
               const latestAll = store.getPosts();
               latestAll.instagram[idx].img = stored;
@@ -18210,14 +18284,14 @@ body.querySelectorAll(".ig-reply-del").forEach(btn => {
       };
     }
 
-    // ★ 点击占位图 → 单独生成这一张
+        // ★ 点击图片描述占位 → 单独生成这一张（文字先行，内图手动点击才生成）
     body.querySelectorAll(".ig-gen-placeholder").forEach(el => {
       el.onclick = async () => {
         const idx = parseInt(el.dataset.idx);
         const all = store.getPosts();
         const post = (all.instagram || [])[idx];
         if (!post) return;
-        if (!post.imgPrompt) return toast("这条帖子没有生图提示词");
+        if (!post.imgPrompt) return toast("这条帖子没有图片描述");
         el.innerHTML = `<div style="font-size:13px;color:var(--muted);">⏳ 生成中...</div>`;
         try {
           const ref = apps.instagram.findRefByPrompt(post.imgPrompt);
@@ -27513,7 +27587,7 @@ ${relatedMemory ? `【和这个话题相关的过往记忆（可自然融入，�
 {
   "platform": "twitter 或 instagram",
   "text": "帖子正文（只围绕当前话题，真人口吻，可带 emoji / 话题标签）",
-  "imgPrompt": "若 platform 是 instagram，这里给英文生图提示词；twitter 留空字符串"
+  "imgPrompt": "若 platform 是 instagram，这里给一句纯中文图片描述（画面主体、场景与氛围，作为玩家之后手动点击生图的依据，禁止英文提示词）；twitter 留空字符串"
 }
 只输出 JSON，不要任何解释。`;
 
@@ -27548,11 +27622,8 @@ ${relatedMemory ? `【和这个话题相关的过往记忆（可自然融入，�
     const all = store.getPosts();
 
     if (platform === "instagram") {
-      let imgUrl = "ERROR";
-      try {
-        const ref = contact.refImage || null;
-        imgUrl = await generateImage(data.imgPrompt || text, ref);
-      } catch (e) {}
+      // ★ 文字先行（含图片描述），内图由玩家在 ins 列表点按后再生成
+      const imgUrl = "PENDING";
       const pid = "ig_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
       all.instagram = all.instagram || [];
       all.instagram.unshift({
@@ -32187,7 +32258,7 @@ h1, h2, h3, h4 { font-weight: 500; }
 
   /* ---------- 11 · 通栏眉标注入 ---------- */
   var ED_LABEL = {
-    messages: 'MESSAGES', twitter: 'TWITTER', instagram: 'GALLERY', facetime: 'WINDOW',
+    messages: 'MESSAGES', twitter: 'TWITTER', instagram: 'INSTAGRAM', facetime: 'WINDOW',
     worldline: 'WORLDLINE', Spider_Terminal: 'SPIDER TERMINAL', Theater: 'THEATER',
     Diary: 'DIARY', MJNotebook: 'MJ NOTEBOOK', School: 'MIDTOWN HIGH',
     worldbook: 'WORLDBOOK', Calendar: 'CALENDAR', Dating: 'DINNER', contacts: 'CONTACTS',
@@ -33796,7 +33867,7 @@ body[data-wstyle="chrome"] #desktop .ios-dock {
   /* ---------- 3 · 纯英文 App 名称（仅标题，帖子/评论仍为中文） ---------- */
   var APP_EN = {
     messages: 'MESSAGES',
-    instagram: 'GALLERY',
+    instagram: 'INSTAGRAM',
     twitter: 'TWITTER',
     facetime: 'WINDOW',
     worldline: 'WORLDLINE',
@@ -36293,16 +36364,24 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--v14-fill-a) !i
       : 'color-mix(in srgb, var(--text) 20%, var(--panel))');
     var mode = isLight ? 'light' : 'dark';
     if (ROOT.getAttribute('data-v14-mode') !== mode) ROOT.setAttribute('data-v14-mode', mode);
+    /* 主题签名：仅在色系真正变化时令按钮对比度缓存失效，避免每次重渲染全量重算 */
+    var sig = [cs.getPropertyValue('--bg'), cs.getPropertyValue('--panel'),
+      cs.getPropertyValue('--accent'), cs.getPropertyValue('--accent-2'),
+      cs.getPropertyValue('--text')].join('|');
+    if (ROOT.getAttribute('data-v14-sig') !== sig) ROOT.setAttribute('data-v14-sig', sig);
   }
 
-  /* ---------- 按钮对比度守卫：自动修正低对比文字与裁切 ---------- */
+  /* ---------- 按钮对比度守卫：自动修正低对比文字与裁切（签名缓存，杜绝重复布局读取） ---------- */
   var SKIP_BTN = /v14-skip|ios-palette-btn|theme-preset|v13-mode-btn|app-icon|desk-edit-tile/i;
+  var btnSigCache = new WeakMap();
   function fixButtons(root) {
     var scope = root && root.nodeType === 1 ? root : document;
+    var sig = ROOT.getAttribute('data-v14-sig') || '';
     var buttons = scope.querySelectorAll('#appView button, #appView .btn, #appView [role="button"], #desktop button, .v14-themed button');
     buttons.forEach(function (b) {
       if (!b.isConnected || SKIP_BTN.test(b.className || '')) return;
       if (b.id === 'appSettingsBtn' || b.classList.contains('back-btn') || b.classList.contains('route-nav-back')) return;
+      if (btnSigCache.get(b) === sig) return;
       var r = b.getBoundingClientRect();
       if (r.width < 10 || r.height < 10) return;
       var c = getComputedStyle(b);
@@ -36325,6 +36404,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--v14-fill-a) !i
       }
       /* 长文案只标记自然换行，绝不运行时改写字号 / 行距 / 内边距，杜绝字体跳动 */
       b.classList.toggle('v14-wrap-safe', b.scrollWidth > b.clientWidth + 2 || b.scrollHeight > b.clientHeight + 2);
+      btnSigCache.set(b, sig);
     });
   }
 
@@ -36354,32 +36434,46 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--v14-fill-a) !i
     });
   }
 
-  var timer = null;
+  var v14Applying = false;
   function runAll(root) {
-    refreshTokens();
-    fixButtons(root);
-    themeBareBars(root);
+    if (v14Applying) return;
+    v14Applying = true;
+    try {
+      refreshTokens();
+      fixButtons(root);
+      themeBareBars(root);
+    } finally { v14Applying = false; }
   }
   function schedule() {
-    clearTimeout(timer);
-    runAll(document); /* v38：同步修正，消除首帧旧布局 */
+    runAll(document); /* v38：同步修正，消除首帧旧布局；签名缓存使重复调用为 O(1) */
   }
   if (typeof MutationObserver !== 'undefined') {
+    var moRaf = 0;
     new MutationObserver(function (muts) {
+      if (v14Applying) return;
+      var need = false;
       for (var i = 0; i < muts.length; i++) {
         var m = muts[i];
         if (m.type === 'childList' && m.addedNodes.length) {
           for (var j = 0; j < m.addedNodes.length; j++) {
             var n = m.addedNodes[j];
-            if (n.nodeType === 1 && n.id !== STYLE_ID && !/^v14/.test(n.id || '')) { schedule(); break; }
+            if (n.nodeType === 1 && n.id !== STYLE_ID && !/^v14/.test(n.id || '')) { need = true; break; }
           }
         } else if (m.type === 'attributes' && m.target && m.target.id === 'ios-palette-style') {
-          schedule();
+          need = true;
         }
+        if (need) break;
       }
+      /* 合并同帧级联修正：避免多层规范互相触发导致数十次全量重算 */
+      if (need && !moRaf) moRaf = requestAnimationFrame(function () { moRaf = 0; runAll(document); });
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id'] });
   }
-  document.addEventListener('click', function () { schedule(); }, true);
+  /* 点击不再同步全量扫描；v38 同步事务保证首帧，点击后的补充校验合并到下一帧 */
+  var clickRaf = 0;
+  document.addEventListener('click', function () {
+    if (v14Applying || clickRaf) return;
+    clickRaf = requestAnimationFrame(function () { clickRaf = 0; runAll(document); });
+  }, true);
   setInterval(function () { runAll(document); }, 8000);
   runAll(document);
   /* v38：移除 400ms 延迟二次守卫 */
@@ -42250,7 +42344,8 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
     'desktop-smooth-choice-v21', 'desktop-flat-order-v22',
     'desktop-dating-flat-v28', 'desktop-contact-display-v30',
     'desktop-chinese-feed-v31', 'desktop-unread-priority-v37',
-    'desktop-chat-collapse-v40'
+    'desktop-chat-collapse-v40', 'desktop-social-controls-v43',
+    'desktop-social-header-v44', 'desktop-twitter-bar-restore-v47'
   ];
   function orderedStabilizers() {
     var list = window.__svStabilizers || [];
@@ -42331,7 +42426,6 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
     flush();
   }
 })();
-
 </script>
 <script id="desktop-dot-wallpaper-v39">
 /* ============================================================
@@ -43208,6 +43302,1555 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
     attach();
   }
 })();
+</script>
+<script id="desktop-dating-art-v42">
+/* ============================================================
+   desktop-dating-art-v42.js · 约饭分流页插画重绘与循环动效
+   ============================================================
+   1 · 重绘「星夜双人烛光晚餐」矢量插画：星轨拱弧、四芒主星、
+       双人席位餐盘与刀叉、中央餐盘罩、双侧摇曳烛火、升腾香气与轻浮爱心。
+   2 · 全部颜色由主题令牌派生（--text / --accent / --accent-2 / --muted），
+       零硬编码色值，五套外观与明暗模式自动协调，深色下线条清晰不晦暗。
+   3 · 仅保留 transform / opacity / stroke-dashoffset 的柔和循环微动，
+       无入场位移动画，兼容 v38 零闪现规范；v38 静态化在本层按类精准豁免，
+       prefers-reduced-motion 下完全静止。
+   可整层回滚：删除 id 为 desktop-dating-art-v42 的 script 标签即可。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var STYLE_ID = 'desktop-dating-art-v42-style';
+  var css = `
+/* ---------- A · 令牌重定：任意主题下清晰、柔和、不突兀 ---------- */
+#appView #appBody .route-screen .route-art.v42-art {
+  --ra-ink: color-mix(in srgb, var(--text) 72%, var(--accent));
+  --ra-soft: color-mix(in srgb, var(--text) 52%, var(--accent-2));
+  --ra-faint: color-mix(in srgb, var(--text) 30%, var(--accent));
+  --ra-aura: color-mix(in srgb, var(--accent) 18%, transparent);
+  --ra-aura-2: color-mix(in srgb, var(--accent-2) 16%, transparent);
+  --ra-heart: color-mix(in srgb, var(--accent-2) 78%, var(--accent));
+  --ra-star: color-mix(in srgb, var(--text) 45%, var(--accent-2));
+  max-width: 312px;
+  margin: 4px auto 6px;
+  animation: none !important;
+}
+#appView #appBody .route-screen .route-art.v42-art svg {
+  width: 100%; height: auto; display: block; overflow: visible;
+}
+.v42-art .v42-s {
+  fill: none; stroke: var(--ra-ink); stroke-width: 1.65;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.v42-art .v42-s2 {
+  fill: none; stroke: var(--ra-soft); stroke-width: 1.25;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.v42-art .v42-f {
+  fill: none; stroke: var(--ra-faint); stroke-width: 1;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.v42-art .v42-d {
+  fill: none; stroke: var(--ra-faint); stroke-width: 1.05;
+  stroke-dasharray: 2.2 5.4; stroke-linecap: round; opacity: .78;
+}
+.v42-art .v42-wash { fill: color-mix(in srgb, var(--accent) 8%, transparent); stroke: none; }
+.v42-art .v42-wash2 { fill: color-mix(in srgb, var(--accent-2) 10%, transparent); stroke: none; }
+.v42-art .v42-shadow { fill: color-mix(in srgb, var(--bg) 42%, transparent); stroke: none; }
+.v42-art .v42-heart { fill: var(--ra-heart); stroke: none; }
+.v42-art .v42-star { fill: var(--ra-star); stroke: none; }
+.v42-art .v42-dot { fill: var(--ra-faint); stroke: none; }
+.v42-art .v42-accent { fill: color-mix(in srgb, var(--accent) 82%, var(--text)); stroke: none; }
+.v42-art .v42-flame { fill: color-mix(in srgb, var(--accent-2) 86%, var(--accent)); stroke: none; }
+.v42-art .v42-aura { fill: url(#v42AuraGrad); stroke: none; }
+.v42-art .v42-candle-aura { fill: url(#v42CandleGrad); stroke: none; }
+
+/* ---------- B · 循环微动（豁免 v38 入场静态化，无首帧闪现） ---------- */
+#appView #appBody .route-screen .route-art.v42-art .v42-arc-top,
+#appView #appBody .route-screen .route-art.v42-art .v42-arc-bottom {
+  animation: v42ArcFlow 14s linear infinite !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-star-main {
+  transform-box: fill-box; transform-origin: center;
+  animation: v42StarBreath 3.4s ease-in-out infinite !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-star-small {
+  transform-box: fill-box; transform-origin: center;
+  animation: v42Twinkle 3s ease-in-out infinite !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-star-small:nth-of-type(2n) {
+  animation-delay: 1.25s !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-steam {
+  animation: v42Steam 3.6s ease-in-out infinite !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-steam:nth-of-type(2n) {
+  animation-delay: 1.5s !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-heart-float {
+  transform-box: fill-box; transform-origin: center;
+  animation: v42Heart 4.4s ease-in-out infinite !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-heart-float:nth-of-type(2n) {
+  animation-delay: 1.9s !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-flame {
+  transform-box: fill-box; transform-origin: 50% 100%;
+  animation: v42Flame 2.6s ease-in-out infinite !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-candle-aura {
+  transform-box: fill-box; transform-origin: center;
+  animation: v42Glow 2.6s ease-in-out infinite !important;
+}
+#appView #appBody .route-screen .route-art.v42-art .v42-cloche-aura {
+  transform-box: fill-box; transform-origin: center;
+  animation: v42Glow 4.8s ease-in-out infinite 1.1s !important;
+}
+
+@keyframes v42ArcFlow { to { stroke-dashoffset: -38; } }
+@keyframes v42StarBreath {
+  0%, 100% { opacity: .62; transform: scale(.9) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.13) rotate(8deg); }
+}
+@keyframes v42Twinkle {
+  0%, 100% { opacity: .34; transform: scale(.8); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+@keyframes v42Steam {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0); }
+  35% { opacity: .78; }
+  100% { opacity: 0; transform: translate3d(2px, -13px, 0); }
+}
+@keyframes v42Heart {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(.72); }
+  28% { opacity: .96; }
+  100% { opacity: 0; transform: translate3d(0, -20px, 0) scale(1.08); }
+}
+@keyframes v42Flame {
+  0%, 100% { transform: rotate(-3deg) scaleY(.94); opacity: .78; }
+  45% { transform: rotate(4deg) scaleY(1.1); opacity: 1; }
+  70% { transform: rotate(-2deg) scaleY(1.02); opacity: .9; }
+}
+@keyframes v42Glow {
+  0%, 100% { opacity: .48; transform: scale(.9); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #appView #appBody .route-screen .route-art.v42-art * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+`;
+
+  var el = document.getElementById(STYLE_ID);
+  if (!el) { el = document.createElement('style'); el.id = STYLE_ID; document.head.appendChild(el); }
+  el.textContent = css;
+
+  var DATING_ART_V42 = `<div class="route-art v42-art" aria-hidden="true">
+    <svg viewBox="0 0 340 196" xmlns="http://www.w3.org/2000/svg" focusable="false">
+      <defs>
+        <radialGradient id="v42AuraGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" style="stop-color:var(--accent-2);stop-opacity:.20"/>
+          <stop offset="65%" style="stop-color:var(--accent);stop-opacity:.06"/>
+          <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0"/>
+        </radialGradient>
+        <radialGradient id="v42CandleGrad" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" style="stop-color:var(--accent-2);stop-opacity:.34"/>
+          <stop offset="100%" style="stop-color:var(--accent-2);stop-opacity:0"/>
+        </radialGradient>
+      </defs>
+
+      <!-- 星夜柔光与星轨拱弧 -->
+      <ellipse cx="170" cy="120" rx="122" ry="74" class="v42-aura"/>
+      <path class="v42-d v42-arc-top" d="M 94 74 Q 170 18 246 74"/>
+      <path class="v42-d v42-arc-bottom" d="M 102 162 Q 170 184 238 162"/>
+
+      <!-- 主星与错落微星 -->
+      <g class="v42-star-main">
+        <path class="v42-star" d="M 170 28 Q 172 40 184 42 Q 172 44 170 56 Q 168 44 156 42 Q 168 40 170 28 Z"/>
+      </g>
+      <g class="v42-star-small"><path class="v42-star" d="M 102 50 Q 103 54 107 55 Q 103 56 102 60 Q 101 56 97 55 Q 101 54 102 50 Z"/></g>
+      <g class="v42-star-small"><path class="v42-star" d="M 240 48 Q 241 52 245 53 Q 241 54 240 58 Q 239 54 235 53 Q 239 52 240 48 Z"/></g>
+      <circle cx="74" cy="82" r="1.35" class="v42-star-small"/>
+      <circle cx="268" cy="78" r="1.35" class="v42-star-small"/>
+      <circle cx="128" cy="36" r="1" class="v42-dot"/>
+      <circle cx="212" cy="34" r="1" class="v42-dot"/>
+
+      <!-- 轻浮爱心 -->
+      <g transform="translate(130 94) scale(.68)"><g class="v42-heart-float">
+        <path class="v42-heart" d="M 0 9 C -4 5 -8 2 -6 -2 C -4 -5 -1 -3 0 -1 C 1 -3 4 -5 6 -2 C 8 2 4 5 0 9 Z"/>
+      </g></g>
+      <g transform="translate(210 90) scale(.6)"><g class="v42-heart-float">
+        <path class="v42-heart" d="M 0 9 C -4 5 -8 2 -6 -2 C -4 -5 -1 -3 0 -1 C 1 -3 4 -5 6 -2 C 8 2 4 5 0 9 Z"/>
+      </g></g>
+
+      <!-- 双人圆桌 -->
+      <path class="v42-shadow" d="M 66 150 C 66 166 112 178 170 178 C 228 178 274 166 274 150 C 274 165 228 182 170 182 C 112 182 66 165 66 150 Z"/>
+      <ellipse cx="170" cy="150" rx="104" ry="26" class="v42-wash"/>
+      <ellipse cx="170" cy="150" rx="104" ry="26" class="v42-s"/>
+      <ellipse cx="170" cy="150" rx="94" ry="21" class="v42-f"/>
+
+      <!-- 双侧烛火 -->
+      <g>
+        <circle cx="122" cy="116" r="11" class="v42-candle-aura"/>
+        <path class="v42-s2" d="M 122 134 L 122 120"/>
+        <ellipse cx="122" cy="135" rx="5" ry="2" class="v42-f"/>
+        <path class="v42-flame" d="M 122 111 C 125 115 124 119 122 119 C 120 119 119 115 122 111 Z"/>
+      </g>
+      <g>
+        <circle cx="218" cy="116" r="11" class="v42-candle-aura"/>
+        <path class="v42-s2" d="M 218 134 L 218 120"/>
+        <ellipse cx="218" cy="135" rx="5" ry="2" class="v42-f"/>
+        <path class="v42-flame" d="M 218 111 C 221 115 220 119 218 119 C 216 119 215 115 218 111 Z"/>
+      </g>
+
+      <!-- 中央餐盘罩与升腾香气 -->
+      <ellipse cx="170" cy="132" rx="27" ry="16" class="v42-cloche-aura"/>
+      <ellipse cx="170" cy="149" rx="27" ry="6.5" class="v42-f"/>
+      <path class="v42-wash2" d="M 145 149 C 145 128 156 115 170 115 C 184 115 195 128 195 149 Z"/>
+      <path class="v42-s" d="M 145 149 C 145 128 156 115 170 115 C 184 115 195 128 195 149"/>
+      <path class="v42-s2" d="M 143 149 Q 170 153 197 149"/>
+      <path class="v42-f" d="M 153 142 C 154 130 160 121 167 118"/>
+      <circle cx="170" cy="112" r="3" class="v42-accent"/>
+      <g class="v42-steam"><path class="v42-s2" d="M 162 104 C 158 98 166 93 162 86"/></g>
+      <g class="v42-steam"><path class="v42-s2" d="M 178 104 C 174 98 182 93 178 86"/></g>
+
+      <!-- 左右席位餐盘与刀叉 -->
+      <ellipse cx="102" cy="153" rx="20" ry="6.5" class="v42-s2"/>
+      <ellipse cx="102" cy="153" rx="11" ry="3.2" class="v42-f"/>
+      <ellipse cx="102" cy="153" rx="4.5" ry="1.6" class="v42-accent" opacity=".55"/>
+      <path class="v42-f" d="M 75 146 L 75 160 M 73 146 L 73 151 M 77 146 L 77 151"/>
+      <ellipse cx="238" cy="153" rx="20" ry="6.5" class="v42-s2"/>
+      <ellipse cx="238" cy="153" rx="11" ry="3.2" class="v42-f"/>
+      <ellipse cx="238" cy="153" rx="4.5" ry="1.6" class="v42-accent" opacity=".55"/>
+      <path class="v42-f" d="M 265 146 L 265 160 M 263 146 L 267 148"/>
+    </svg>
+  </div>`;
+
+  function applyArt() {
+    if (typeof ROUTE_ART !== 'undefined' && ROUTE_ART) {
+      ROUTE_ART.Dating = DATING_ART_V42;
+    }
+    var host = document.querySelector('#appBody .route-art');
+    if (host && !host.classList.contains('v42-art')) {
+      host.outerHTML = DATING_ART_V42;
+    }
+  }
+
+  applyArt();
+
+  /* 首帧同步兜底：若分流页已先渲染，同任务内替换为新图案，不绘制旧帧 */
+  if (typeof AppRouter !== 'undefined' && AppRouter && typeof AppRouter.showLanding === 'function') {
+    var origShowLanding = AppRouter.showLanding;
+    AppRouter.showLanding = function () {
+      var r = origShowLanding.apply(this, arguments);
+      applyArt();
+      return r;
+    };
+  }
+})();
+</script>
+<script id="desktop-social-controls-v43">
+/* ============================================================
+   Spider-Verse · ins / 推特 收藏、指定发贴联系人与评论区间预设 v43
+   ------------------------------------------------------------
+   1 · ins 发帖人头像统一英文首字母（与推特、联系人规范一致）。
+   2 · 两平台统一美化「收藏」入口：帖子内书签键 + 顶部收藏入口，
+       点进去查看该平台全部已收藏帖子，可随时取消收藏。
+   3 · 两平台统一「指定联系人发贴」：单选 / 多选模式，持久化，
+       刷新生成时发帖人严格限定在所选联系人内。
+   4 · 两平台统一「每次帖子评论数量区间预设」：快捷预设 + 自定义，
+       持久化，生成与补足逻辑均遵循该区间。
+   5 · 注册到 v38 同步渲染事务，首帧即最终态，无旧布局闪现。
+   可整层回滚：删除 id 为 desktop-social-controls-v43 的 script 标签即可。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var STYLE_ID = 'desktop-social-controls-v43-style';
+  var css = `
+/* ---------- 顶层设置收纳入口已迁至 App 标题栏右侧（v44） ---------- */
+#appView #appBody.v43-collapsed-ig div:has(> #igNewPostBtn),
+#appView #appBody.v43-collapsed-ig .v43-bar,
+#appView #appBody.v43-collapsed-ig .v43-saved-head,
+#appView #appBody.v43-collapsed-tw button#twNewPostBtn.tw-btn-icon.tw-btn-icon.tw-btn-icon.tw-btn-icon.tw-btn-icon.tw-btn-icon.tw-btn-icon:not(#__sv_v43_none),
+#appView #appBody.v43-collapsed-tw button#twRefreshBtn.tw-btn-icon.tw-btn-icon.tw-btn-icon.tw-btn-icon.tw-btn-icon.tw-btn-icon.tw-btn-icon:not(#__sv_v43_none),
+#appView #appBody.v43-collapsed-tw div:has(> #twCount),
+#appView #appBody.v43-collapsed-tw .v43-bar,
+#appView #appBody.v43-collapsed-tw .v43-saved-head {
+  display: none !important;
+}
+#appView #appBody.v43-collapsed-ig div:has(> #igCount) {
+  display: none !important;
+}
+
+/* ---------- 0 · 最高优先级扁平覆盖：压过 v14 / v22 的按钮卡片规则 ---------- */
+#appView #appBody button.v43-flat.v43-flat.v43-flat.v43-flat.v43-flat.v43-flat.v43-flat:not(#__sv_v43_none) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---------- A · 扁平工具栏：去卡片化、无胶囊边框、文字完整可见 ---------- */
+#appView #appBody .v43-bar {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 3px 14px !important;
+  padding: 2px 0 10px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  border: 0 !important;
+  background: transparent !important;
+}
+#appView #appBody .tw-tabs + div.v43-bar,
+#appView #appBody .tw-tabs + .v43-bar {
+  gap: 3px 14px !important;
+  padding: 2px 0 10px !important;
+  font-size: inherit !important;
+  border: 0 !important;
+}
+#appView #appBody .v43-chip {
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+  padding: 2px 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+  font-size: 11.5px !important;
+  line-height: 1.5 !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+}
+#appView #appBody .v43-chip > span {
+  min-width: 0 !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+#appView #appBody .v43-chip.active,
+#appView #appBody .v43-chip.booked {
+  color: var(--accent-2) !important;
+  font-weight: 700 !important;
+}
+#appView #appBody .v43-chip svg {
+  width: 13px !important;
+  height: 13px !important;
+  flex: 0 0 13px !important;
+}
+
+/* ---------- B · ins / 推特顶部动作扁平化（无按钮卡片） ---------- */
+#appView #appBody.v43-ig-root > div:first-child > .row:first-child {
+  gap: 0 !important;
+  margin-bottom: 8px !important;
+  border: 0 !important;
+  align-items: center !important;
+}
+#appView #appBody.v43-ig-root #igNewPostBtn,
+#appView #appBody.v43-ig-root #igRefreshBtn {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  padding: 6px 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 6px !important;
+}
+#appView #appBody.v43-ig-root #igRefreshBtn {
+  margin-left: 16px !important;
+  padding-left: 16px !important;
+  border-left: .5px solid color-mix(in srgb, var(--text) 18%, transparent) !important;
+}
+/* ins 与推特统一：顶部动作行 + 三项入口行的细分隔线 */
+#appView #appBody.v43-ig-root > div:first-child > .row:first-child {
+  padding-bottom: 10px !important;
+  border-bottom: .5px solid color-mix(in srgb, var(--text) 14%, transparent) !important;
+}
+#appView #appBody.v43-ig-root > div:first-child > .v43-bar {
+  padding: 8px 0 10px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-bottom: .5px solid color-mix(in srgb, var(--text) 11%, transparent) !important;
+}
+#appView #appBody.v43-ig-root #igCount,
+#appView #appBody .tw-tabs + div input#twCount {
+  border: 0 !important;
+  border-bottom: .5px solid color-mix(in srgb, var(--text) 30%, transparent) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 2px 3px !important;
+}
+#appView #appBody .tw-btn-icon {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---------- C · 帖子与互动去卡片化 ---------- */
+#appView #appBody.v43-ig-root .tweet {
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: .5px solid color-mix(in srgb, var(--text) 11%, transparent) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 14px 0 12px !important;
+}
+#appView #appBody.v43-ig-root .ig-gen-placeholder {
+  border: 0 !important;
+  border-top: .5px solid color-mix(in srgb, var(--text) 10%, transparent) !important;
+  border-bottom: .5px solid color-mix(in srgb, var(--text) 10%, transparent) !important;
+  border-radius: 0 !important;
+  background: color-mix(in srgb, var(--text) 3%, transparent) !important;
+  min-height: 120px !important;
+}
+#appView #appBody.v43-ig-root .ig-gen-placeholder > div:last-child {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 2px 0 !important;
+  color: var(--accent-2) !important;
+  font-weight: 650 !important;
+}
+#appView #appBody.v43-ig-root .foot {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 6px 0 2px !important;
+  flex-wrap: nowrap !important;
+}
+#appView #appBody .ig-bookmark-btn {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--muted) !important;
+  padding: 3px 0 3px 12px !important;
+  min-height: 0 !important;
+  font-size: 11.5px !important;
+  gap: 4px !important;
+}
+#appView #appBody .ig-bookmark-btn.booked {
+  color: var(--accent-2) !important;
+  font-weight: 700 !important;
+}
+#appView #appBody .ig-bookmark-btn,
+#appView #appBody .v43-unbookmark {
+  width: 26px !important;
+  height: 26px !important;
+  flex: 0 0 26px !important;
+  padding: 0 !important;
+  margin-left: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#appView #appBody .ig-bookmark-btn svg,
+#appView #appBody .v43-unbookmark svg {
+  width: 16px !important;
+  height: 16px !important;
+  flex: 0 0 16px !important;
+}
+#appView #appBody .tw-act-bookmark svg {
+  width: 15px !important;
+  height: 15px !important;
+  flex: 0 0 15px !important;
+}
+#appView #appBody .tw-actions {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 2px !important;
+}
+#appView #appBody .tw-act {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 11px !important;
+  gap: 3px !important;
+  padding: 6px 2px !important;
+}
+#appView #appBody .tw-act-booked {
+  color: var(--accent-2) !important;
+  font-weight: 700 !important;
+}
+
+/* ---------- D · 已收藏视图（同样扁平） ---------- */
+#appView #appBody .v43-saved-head {
+  padding: 4px 0 6px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: .03em !important;
+  color: var(--accent-2) !important;
+  border-bottom: .5px solid color-mix(in srgb, var(--text) 10%, transparent) !important;
+}
+#appView #appBody .v43-saved-empty {
+  padding: 42px 0 !important;
+  text-align: center !important;
+  color: var(--muted) !important;
+}
+#appView #appBody .v43-saved-empty-icon {
+  font-size: 32px !important;
+  opacity: .55 !important;
+  margin-bottom: 10px !important;
+}
+#appView #appBody .v43-saved-empty-title {
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  color: var(--text) !important;
+  margin-bottom: 6px !important;
+}
+#appView #appBody .v43-saved-empty-sub {
+  font-size: 12px !important;
+  line-height: 1.7 !important;
+}
+#appView #appBody .v43-saved-ig-card {
+  padding: 0 0 12px !important;
+  border: 0 !important;
+  border-bottom: .5px solid color-mix(in srgb, var(--text) 11%, transparent) !important;
+}
+
+/* ---------- E · 美化弹窗内容（复用 .sv-compose-mask / .sv-compose-panel） ---------- */
+.sv43-modal .sv43-body {
+  padding: 14px 18px 16px !important;
+  max-height: 62vh !important;
+  overflow-y: auto !important;
+}
+.sv43-modal .sv43-sub {
+  font-size: 11.5px !important;
+  line-height: 1.6 !important;
+  color: var(--muted) !important;
+  margin-bottom: 12px !important;
+}
+.sv43-modal .sv43-seg {
+  display: flex !important;
+  gap: 6px !important;
+  margin-bottom: 12px !important;
+}
+.sv43-modal .sv43-seg-btn {
+  flex: 1 1 0 !important;
+  min-height: 32px !important;
+  border-radius: 999px !important;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent) !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  font-size: 12px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+.sv43-modal .sv43-seg-btn.active {
+  border-color: color-mix(in srgb, var(--accent-2) 60%, transparent) !important;
+  background: color-mix(in srgb, var(--accent-2) 14%, transparent) !important;
+  color: var(--accent-2) !important;
+  font-weight: 700 !important;
+}
+.sv43-modal .sv43-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+.sv43-modal .sv43-item {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 7px 10px !important;
+  border-radius: 12px !important;
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent) !important;
+  background: transparent !important;
+  color: var(--text) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+}
+.sv43-modal .sv43-item.selected {
+  border-color: color-mix(in srgb, var(--accent-2) 62%, transparent) !important;
+  background: color-mix(in srgb, var(--accent-2) 12%, transparent) !important;
+}
+.sv43-modal .sv43-ava {
+  width: 28px !important;
+  height: 28px !important;
+  flex: 0 0 28px !important;
+  border-radius: 50% !important;
+  background: color-mix(in srgb, var(--text) 9%, transparent) !important;
+  color: var(--text) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+.sv43-modal .sv43-item-meta {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+.sv43-modal .sv43-item-name {
+  font-size: 12.5px !important;
+  font-weight: 650 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.sv43-modal .sv43-item-sub {
+  font-size: 10.5px !important;
+  color: var(--muted) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.sv43-modal .sv43-check {
+  width: 18px !important;
+  height: 18px !important;
+  flex: 0 0 18px !important;
+  border-radius: 50% !important;
+  border: 1px solid color-mix(in srgb, var(--text) 28%, transparent) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  color: transparent !important;
+  font-size: 11px !important;
+}
+.sv43-modal .sv43-item.selected .sv43-check {
+  border-color: var(--accent-2) !important;
+  background: var(--accent-2) !important;
+  color: color-mix(in srgb, #fff 94%, var(--bg)) !important;
+}
+.sv43-modal .sv43-presets {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  margin-bottom: 14px !important;
+}
+.sv43-modal .sv43-preset {
+  padding: 5px 11px !important;
+  border-radius: 999px !important;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent) !important;
+  background: transparent !important;
+  color: var(--text) !important;
+  font-size: 11.5px !important;
+  white-space: nowrap !important;
+  cursor: pointer !important;
+}
+.sv43-modal .sv43-preset.active {
+  border-color: color-mix(in srgb, var(--accent-2) 62%, transparent) !important;
+  background: color-mix(in srgb, var(--accent-2) 14%, transparent) !important;
+  color: var(--accent-2) !important;
+  font-weight: 700 !important;
+}
+.sv43-modal .sv43-minmax {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-size: 12px !important;
+  color: var(--muted) !important;
+}
+.sv43-modal .sv43-minmax input {
+  width: 62px !important;
+  padding: 6px 4px !important;
+  border-radius: 8px !important;
+  border: 1px solid color-mix(in srgb, var(--text) 18%, transparent) !important;
+  background: color-mix(in srgb, var(--text) 4%, transparent) !important;
+  color: var(--text) !important;
+  text-align: center !important;
+  font-size: 12.5px !important;
+}
+`;
+  var el = document.getElementById(STYLE_ID) || document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = css;
+  if (!el.parentNode) document.head.appendChild(el);
+
+  /* ---------- 持久化配置 ---------- */
+  var KEYS = {
+    mode: 'sv_social_poster_mode_v43',
+    postersTw: 'sv_social_posters_tw_v43',
+    postersIg: 'sv_social_posters_ig_v43',
+    rangeTw: 'sv_social_cmt_range_tw_v43',
+    rangeIg: 'sv_social_cmt_range_ig_v43',
+    collapseTw: 'sv_social_collapsed_tw_v43',
+    collapseIg: 'sv_social_collapsed_ig_v43'
+  };
+  var collapsed = {
+    twitter: localStorage.getItem('sv_social_collapsed_tw_v43') === '1',
+    instagram: localStorage.getItem('sv_social_collapsed_ig_v43') === '1'
+  };
+  var DEFAULTS = {
+    twitter: { min: 5, max: 8 },
+    instagram: { min: 3, max: 5 }
+  };
+  var viewState = { twitter: 'feed', instagram: 'feed' };
+
+  function readJson(key, fallback) {
+    try {
+      var v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function writeJson(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+  }
+  function clampNum(v, lo, hi, def) {
+    var n = parseInt(v, 10);
+    if (!isFinite(n)) return def;
+    return Math.max(lo, Math.min(hi, n));
+  }
+  function config(platform) {
+    var isIg = platform === 'instagram';
+    var d = isIg ? DEFAULTS.instagram : DEFAULTS.twitter;
+    var range = readJson(isIg ? KEYS.rangeIg : KEYS.rangeTw, [d.min, d.max]);
+    var min = clampNum(range && range[0], 1, 20, d.min);
+    var max = clampNum(range && range[1], min, 20, d.max);
+    var posters = readJson(isIg ? KEYS.postersIg : KEYS.postersTw, []);
+    if (!Array.isArray(posters)) posters = [];
+    posters = posters.filter(function (x) { return typeof x === 'string' && x.trim(); });
+    var mode = localStorage.getItem(KEYS.mode) === 'single' ? 'single' : 'multi';
+    return { min: min, max: max, posters: posters, mode: mode };
+  }
+  function savePosters(platform, arr) {
+    writeJson(platform === 'instagram' ? KEYS.postersIg : KEYS.postersTw, arr);
+  }
+  function saveRange(platform, min, max) {
+    writeJson(platform === 'instagram' ? KEYS.rangeIg : KEYS.rangeTw, [min, max]);
+  }
+
+  /* ---------- 姓名归一化（中 / 英 / 别名） ---------- */
+  function normPerson(name) {
+    var s = String(name == null ? '' : name).trim();
+    if (typeof window.svEnglishName === 'function') s = window.svEnglishName(s);
+    return s.toLowerCase().replace(/[\s·.\-_@()（）]/g, '');
+  }
+  function samePerson(a, b) {
+    var x = normPerson(a), y = normPerson(b);
+    return !!x && !!y && (x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0);
+  }
+  function matchNames(names) {
+    return (Array.isArray(names) ? names : []).map(function (n) {
+      var s = String(n || '').trim();
+      return typeof window.svEnglishName === 'function' ? window.svEnglishName(s) : s;
+    }).filter(Boolean);
+  }
+  function displayInitial(name) {
+    if (typeof window.svInitial === 'function' && typeof window.svDisplayName === 'function') {
+      return window.svInitial(window.svDisplayName({ name: name }));
+    }
+    return String(name || '?')[0] || '?';
+  }
+  function displayNameOf(raw) {
+    var isObj = !!(raw && typeof raw === 'object');
+    if (typeof window.svDisplayName === 'function') {
+      return window.svDisplayName(isObj ? raw : { name: raw });
+    }
+    return isObj ? String(raw.name || '') : String(raw || '');
+  }
+
+  /* ---------- 评论数量区间收敛 ---------- */
+  var FILLER_ZH = [
+    '这个角度还挺有意思的 👀', '先留个脚印，等后续', '笑得我差点把手机掉了',
+    '这也太真实了吧，懂的都懂', '我朋友刚才也发了同款感慨', '纽约今天的风好像都带着这股劲儿',
+    '收藏了，回头慢慢看', '说得太对了，狠狠点头', '这波我先围观一下 🍵', '有点想转给同学看'
+  ];
+  var FILLER_USERS = ['北城晚风', 'momo_7', '阿栗', '皇后区小陈', '橘子汽水', 'nyc_林', '夜跑阿杰', '云端拾光', '小窗', '糖不甩'];
+  function clampComments(arr, platform) {
+    var cfg = config(platform);
+    var list = (Array.isArray(arr) ? arr : []).filter(function (c) { return c && c.text; }).slice();
+    if (list.length > cfg.max) return list.slice(0, cfg.max);
+    var k = 0;
+    while (list.length < cfg.min && k < 20) {
+      if (!list.some(function (c) { return c.text === FILLER_ZH[k % FILLER_ZH.length]; })) {
+        list.push({ user: FILLER_USERS[k % FILLER_USERS.length], text: FILLER_ZH[k % FILLER_ZH.length], replies: [] });
+      }
+      k++;
+    }
+    return list;
+  }
+
+  /* ---------- 收藏读写 ---------- */
+  function ensureIgIds() {
+    var all = store.getPosts();
+    var arr = all.instagram || [];
+    var changed = false;
+    arr.forEach(function (p) {
+      if (p && !p.id) {
+        p.id = 'ig_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+        changed = true;
+      }
+    });
+    if (changed) store.setPosts(all);
+  }
+  function bookmarkedList(platform) {
+    var all = store.getPosts();
+    return (all[platform] || []).filter(function (p) { return p && p.bookmarked; });
+  }
+  function isBookmarked(platform, pid) {
+    return bookmarkedList(platform).some(function (p) { return p.id === pid; });
+  }
+  function toggleBookmark(platform, pid) {
+    var all = store.getPosts();
+    var arr = all[platform] || [];
+    var p = arr.find(function (x) { return x && x.id === pid; });
+    if (!p) return;
+    p.bookmarked = !p.bookmarked;
+    store.setPosts(all);
+    if (typeof toast === 'function') toast(p.bookmarked ? '已收藏帖子' : '已取消收藏');
+    rerender(platform);
+  }
+
+  /* ---------- 图标 ---------- */
+  function icon(kind, filled) {
+    var f = filled ? 'currentColor' : 'none';
+    if (kind === 'bookmark') {
+      return '<svg viewBox="0 0 24 24" width="14" height="14" fill="' + f + '" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4.5h12a1 1 0 0 1 1 1V20l-7-4.2L5 20V5.5a1 1 0 0 1 1-1Z"/></svg>';
+    }
+    if (kind === 'users') {
+      return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 5.5a3 3 0 0 1 0 5.6"/><path d="M17 14.2a5 5 0 0 1 3.5 4.8"/></svg>';
+    }
+    if (kind === 'chat') {
+      return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5a7.5 7.5 0 0 1-10.9 6.7L4 20l1.5-4.6A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8.5 11.5h7"/></svg>';
+    }
+    if (kind === 'expand') {
+      return '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    }
+    if (kind === 'collapse') {
+      return '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>';
+  }
+
+  /* ---------- 控制条 ---------- */
+  function barHtml(platform) {
+    var cfg = config(platform);
+    var n = bookmarkedList(platform).length;
+    var saved = viewState[platform] === 'saved';
+    var fullPoster = cfg.posters.length === 0
+      ? '不限'
+      : (cfg.posters.length === 1 ? displayNameOf(cfg.posters[0]) : cfg.posters.length + ' 人');
+    return '<div class="v43-bar" data-platform="' + platform + '">' +
+      (saved ? '<button type="button" class="v43-chip v43-flat v43-back" data-v43="back"><span>‹ 返回</span></button>' : '') +
+      '<button type="button" class="v43-chip v43-flat v43-saved' + (saved ? ' active' : '') + '" data-v43="saved"><span>收藏 ' + n + '</span></button>' +
+      '<button type="button" class="v43-chip v43-flat v43-posters' + (cfg.posters.length ? ' active' : '') + '" data-v43="posters" title="指定发贴联系人：' + escHtml(fullPoster) + '"><span>发贴 · ' + escHtml(fullPoster) + '</span></button>' +
+      '<button type="button" class="v43-chip v43-flat v43-range" data-v43="range" title="每次评论数量区间"><span>评论 ' + cfg.min + '~' + cfg.max + '</span></button>' +
+      '</div>';
+  }
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* ---------- 美化弹窗外壳 ---------- */
+  function modalShell(title, subtitle, bodyHtml, onBind) {
+    if (document.querySelector('.sv43-modal')) return;
+    var mask = document.createElement('div');
+    mask.className = 'sv-compose-mask sv43-modal';
+    mask.innerHTML =
+      '<div class="sv-compose-panel" role="dialog" aria-modal="true">' +
+        '<div class="sv-compose-head">' +
+          '<div class="sv-compose-titles">' +
+            '<div class="sv-compose-title">' + escHtml(title) + '</div>' +
+            '<div class="sv-compose-sub">' + escHtml(subtitle) + '</div>' +
+          '</div>' +
+          '<button type="button" class="sv-compose-close" aria-label="关闭">✕</button>' +
+        '</div>' +
+        '<div class="sv43-body">' + bodyHtml + '</div>' +
+        '<div class="sv-compose-foot">' +
+          '<button type="button" class="sv-compose-cancel">取消</button>' +
+          '<button type="button" class="sv-compose-submit">应用</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(mask);
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      mask.remove();
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', onKey);
+    mask.querySelector('.sv-compose-close').onclick = close;
+    mask.querySelector('.sv-compose-cancel').onclick = close;
+    mask.onclick = function (e) { if (e.target === mask) close(); };
+    onBind(mask, close);
+  }
+
+  /* ---------- 指定联系人发贴弹窗（单选 / 多选） ---------- */
+  function openPosterModal(platform) {
+    var cfg = config(platform);
+    var picked = cfg.posters.slice();
+    var mode = cfg.mode;
+    var options = (typeof store !== 'undefined' && store.getContacts)
+      ? store.getContacts().filter(function (c) { return c && !c.isGroup && !/^群聊\s*·/.test(c.name || ''); })
+      : [];
+    picked.forEach(function (n) {
+      if (!options.some(function (c) { return c.name === n; })) options.push({ name: n });
+    });
+
+    var bodyHtml =
+      '<div class="sv43-sub">选择后，刷新生成的帖子只由所选联系人发布；清空则恢复不限。</div>' +
+      '<div class="sv43-seg">' +
+        '<button type="button" class="sv43-seg-btn' + (mode === 'single' ? ' active' : '') + '" data-mode="single">单选</button>' +
+        '<button type="button" class="sv43-seg-btn' + (mode === 'multi' ? ' active' : '') + '" data-mode="multi">多选</button>' +
+      '</div>' +
+      '<div class="sv43-list">' +
+        options.map(function (c) {
+          var dn = displayNameOf(c);
+          return '<button type="button" class="sv43-item' + (picked.indexOf(c.name) >= 0 ? ' selected' : '') + '" data-name="' + escHtml(c.name) + '">' +
+            '<span class="sv43-ava">' + escHtml(displayInitial(dn)) + '</span>' +
+            '<span class="sv43-item-meta"><span class="sv43-item-name">' + escHtml(dn) + '</span>' +
+            (dn !== c.name ? '<span class="sv43-item-sub">' + escHtml(c.name) + '</span>' : '') + '</span>' +
+            '<span class="sv43-check">✓</span></button>';
+        }).join('') +
+      '</div>';
+
+    modalShell('指定发贴联系人', platform === 'instagram' ? 'INSTAGRAM · 刷新生成生效' : 'TWITTER · 刷新生成生效', bodyHtml, function (mask, close) {
+      function refreshSelection() {
+        mask.querySelectorAll('.sv43-item').forEach(function (item) {
+          item.classList.toggle('selected', picked.indexOf(item.dataset.name) >= 0);
+        });
+      }
+      mask.querySelectorAll('.sv43-seg-btn').forEach(function (btn) {
+        btn.onclick = function () {
+          mode = btn.dataset.mode;
+          localStorage.setItem(KEYS.mode, mode);
+          mask.querySelectorAll('.sv43-seg-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+          if (mode === 'single' && picked.length > 1) { picked = [picked[0]]; refreshSelection(); }
+        };
+      });
+      mask.querySelectorAll('.sv43-item').forEach(function (item) {
+        item.onclick = function () {
+          var n = item.dataset.name;
+          if (mode === 'single') picked = [n];
+          else {
+            var i = picked.indexOf(n);
+            if (i >= 0) picked.splice(i, 1); else picked.push(n);
+          }
+          refreshSelection();
+        };
+      });
+      mask.querySelector('.sv-compose-submit').onclick = function () {
+        savePosters(platform, picked);
+        try { localStorage.setItem(KEYS.mode, mode); } catch (e) {}
+        close();
+        if (typeof toast === 'function') toast(picked.length ? '已指定 ' + picked.length + ' 位发贴联系人' : '已恢复不限发贴人');
+        rerender(platform);
+      };
+    });
+  }
+
+  /* ---------- 评论数量区间预设弹窗 ---------- */
+  var RANGE_PRESETS = [[2, 4], [3, 5], [3, 6], [5, 8], [6, 10]];
+  function openRangeModal(platform) {
+    var cfg = config(platform);
+    var min = cfg.min, max = cfg.max;
+    var bodyHtml =
+      '<div class="sv43-sub">设置每次刷新生成帖子时，每条帖子附带评论的数量区间。</div>' +
+      '<div class="sv43-presets">' +
+        RANGE_PRESETS.map(function (r) {
+          return '<button type="button" class="sv43-preset' + (r[0] === min && r[1] === max ? ' active' : '') + '" data-min="' + r[0] + '" data-max="' + r[1] + '">' + r[0] + ' ~ ' + r[1] + ' 条</button>';
+        }).join('') +
+      '</div>' +
+      '<div class="sv43-minmax"><span>自定义</span>' +
+        '<input type="number" id="sv43Min" min="1" max="20" value="' + min + '">' +
+        '<span>至</span>' +
+        '<input type="number" id="sv43Max" min="1" max="20" value="' + max + '">' +
+        '<span>条</span>' +
+      '</div>';
+
+    modalShell('评论数量区间预设', platform === 'instagram' ? 'INSTAGRAM · 每条帖子' : 'TWITTER · 每条帖子', bodyHtml, function (mask, close) {
+      var inMin = mask.querySelector('#sv43Min');
+      var inMax = mask.querySelector('#sv43Max');
+      function syncPresets() {
+        mask.querySelectorAll('.sv43-preset').forEach(function (b) {
+          b.classList.toggle('active', parseInt(b.dataset.min, 10) === min && parseInt(b.dataset.max, 10) === max);
+        });
+      }
+      mask.querySelectorAll('.sv43-preset').forEach(function (b) {
+        b.onclick = function () {
+          min = parseInt(b.dataset.min, 10);
+          max = parseInt(b.dataset.max, 10);
+          inMin.value = min; inMax.value = max;
+          syncPresets();
+        };
+      });
+      function onInput() {
+        min = clampNum(inMin.value, 1, 20, DEFAULTS[platform].min);
+        max = clampNum(inMax.value, min, 20, Math.max(min, DEFAULTS[platform].max));
+        if (parseInt(inMax.value, 10) < min) inMax.value = max;
+        syncPresets();
+      }
+      inMin.onchange = onInput;
+      inMax.onchange = onInput;
+      mask.querySelector('.sv-compose-submit').onclick = function () {
+        onInput();
+        saveRange(platform, min, max);
+        close();
+        if (typeof toast === 'function') toast('已设置评论区间：' + min + ' ~ ' + max + ' 条');
+        rerender(platform);
+      };
+    });
+  }
+
+  /* ---------- 收藏视图 ---------- */
+  function buildTwitterSaved(body) {
+    var list = bookmarkedList('twitter');
+    var html = '<div class="tw-wrap v43-saved-root">' + barHtml('twitter') +
+      '<div class="v43-saved-head">已收藏的推文 · ' + list.length + '</div>';
+    if (!list.length) {
+      html += '<div class="v43-saved-empty"><div class="v43-saved-empty-icon">' + icon('bookmark') + '</div>' +
+        '<div class="v43-saved-empty-title">还没有收藏的推文</div>' +
+        '<div class="v43-saved-empty-sub">点击任意推文底部的收藏键，即可把喜欢的帖子收进这里。</div></div>';
+    } else {
+      html += list.map(function (p) { return apps.twitter.renderTweet(p); }).join('');
+    }
+    html += '</div>';
+    body.innerHTML = html;
+    body.querySelectorAll('.tw-tweet').forEach(function (node) {
+      if (apps.twitter.bindTweetEvents) apps.twitter.bindTweetEvents(node, body);
+    });
+    flattenNativeButtons(body);
+    attachBarEvents(body, 'twitter');
+    patchBookmarkButtons(body, 'twitter');
+  }
+
+  function buildInstagramSaved(body) {
+    var list = bookmarkedList('instagram');
+    var html = '<div class="v43-saved-root v43-ig-root" style="padding:14px">' + barHtml('instagram') +
+      '<div class="v43-saved-head">已收藏的动态 · ' + list.length + '</div>';
+    if (!list.length) {
+      html += '<div class="v43-saved-empty"><div class="v43-saved-empty-icon">' + icon('bookmark') + '</div>' +
+        '<div class="v43-saved-empty-title">还没有收藏的动态</div>' +
+        '<div class="v43-saved-empty-sub">点击任意动态里的收藏键，即可把喜欢的帖子收进这里。</div></div>';
+    } else {
+      html += list.map(function (p) {
+        var raw = p.img || '';
+        var isIdb = raw.indexOf('idb:') === 0;
+        var resolved = isIdb ? (window._imgCache && window._imgCache[raw.slice(4)]) || '' : raw;
+        var isPh = !raw || raw === 'ERROR' || raw === 'PENDING' || (isIdb && !resolved);
+        var desc = String(p.imgPrompt || '').trim();
+        var media = isPh
+          ? '<div style="padding:14px 0;font-size:11.5px;color:var(--muted);line-height:1.6;border-top:.5px solid color-mix(in srgb, var(--text) 10%, transparent);border-bottom:.5px solid color-mix(in srgb, var(--text) 10%, transparent);margin-bottom:8px;">' + (desc ? '<b style="color:var(--accent-2);">图片描述</b> · ' + escHtml(desc) : '尚未生成配图') + '</div>'
+          : '<img src="' + escHtml(resolved) + '" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:0;margin-bottom:8px;display:block;">';
+        return '<div class="tweet v43-saved-ig-card" data-pid="' + escHtml(p.id || '') + '">' +
+          '<div class="head" style="position:relative;">' +
+            '<div class="ig-avatar" style="width:38px;height:38px;border-radius:50%;background:color-mix(in srgb, var(--text) 9%, transparent);color:var(--text);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex-shrink:0;">' + escHtml(displayInitial(p.name)) + '</div>' +
+            '<div style="flex:1;min-width:0;"><div class="name" style="color:var(--text)">' + escHtml(p.name || '') + '</div><div class="handle">' + escHtml(p.handle || '@user') + '</div></div>' +
+            '<button type="button" class="v43-chip v43-flat v43-unbookmark booked" data-pid="' + escHtml(p.id || '') + '" title="取消收藏" aria-label="取消收藏">' + icon('bookmark', true) + '</button>' +
+          '</div>' + media +
+          '<div class="text" style="color:var(--text)">' + escHtml(p.text || '') + '</div>' +
+          '<div class="foot"><span>♡ ' + (p.likes || 0) + ' &nbsp;·&nbsp; 💬 ' + ((p.comments || []).length) + '</span></div>' +
+        '</div>';
+      }).join('');
+    }
+    html += '</div>';
+    body.innerHTML = html;
+    flattenNativeButtons(body);
+    attachBarEvents(body, 'instagram');
+    body.querySelectorAll('.v43-unbookmark').forEach(function (b) {
+      b.onclick = function () { toggleBookmark('instagram', b.dataset.pid); };
+    });
+  }
+
+  /* ---------- 顶层设置收纳状态（UI 已迁至 App 标题栏右侧 · v44） ---------- */
+  function isCollapsed(platform) { return !!collapsed[platform]; }
+  function setCollapsed(platform, val) {
+    if (platform !== 'twitter' && platform !== 'instagram') return;
+    collapsed[platform] = !!val;
+    try { localStorage.setItem(platform === 'instagram' ? KEYS.collapseIg : KEYS.collapseTw, collapsed[platform] ? '1' : '0'); } catch (err) {}
+  }
+
+  /* ---------- 控制条事件 ---------- */
+  function attachBarEvents(body, platform) {
+    var bar = body.querySelector('.v43-bar');
+    if (!bar || bar.dataset.v43Bound) return;
+    bar.dataset.v43Bound = '1';
+    bar.querySelectorAll('[data-v43]').forEach(function (btn) {
+      btn.onclick = function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var act = btn.dataset.v43;
+        if (act === 'back') { viewState[platform] = 'feed'; rerender(platform); }
+        else if (act === 'saved') { viewState[platform] = viewState[platform] === 'saved' ? 'feed' : 'saved'; rerender(platform); }
+        else if (act === 'posters') openPosterModal(platform);
+        else if (act === 'range') openRangeModal(platform);
+      };
+    });
+  }
+
+  /* ---------- 帖子收藏按钮（单次读取 store，避免逐帖解析 JSON） ---------- */
+  function patchBookmarkButtons(body, platform) {
+    var allPosts = store.getPosts();
+    var bookedIds = {};
+    (allPosts[platform] || []).forEach(function (p) { if (p && p.bookmarked && p.id) bookedIds[p.id] = true; });
+    if (platform === 'twitter') {
+      body.querySelectorAll('.tw-tweet').forEach(function (tweet) {
+        var pid = tweet.dataset.id || '';
+        if (!pid || tweet.querySelector('.tw-act-bookmark')) return;
+        var actions = tweet.querySelector('.tw-actions');
+        if (!actions) return;
+        var booked = !!bookedIds[pid];
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tw-act tw-act-bookmark v43-flat' + (booked ? ' booked tw-act-booked' : '');
+        b.dataset.act = 'bookmark';
+        b.title = booked ? '取消收藏' : '收藏';
+        b.setAttribute('aria-label', b.title);
+        b.innerHTML = icon('bookmark', booked);
+        b.onclick = function (e) { e.stopPropagation(); toggleBookmark('twitter', pid); };
+        actions.appendChild(b);
+      });
+    } else {
+      body.querySelectorAll('.v43-ig-root > .tweet[data-post-idx], .v43-ig-root .tweet[data-post-idx]').forEach(function (card) {
+        var idx = card.getAttribute('data-post-idx');
+        var p = (allPosts.instagram || [])[Number(idx)];
+        if (!p || !p.id) return;
+        card.setAttribute('data-pid', p.id);
+        var foot = card.querySelector('.foot');
+        if (!foot || card.querySelector('.ig-bookmark-btn')) return;
+        var booked = !!p.bookmarked;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ig-bookmark-btn v43-flat' + (booked ? ' booked' : '');
+        b.title = booked ? '取消收藏' : '收藏';
+        b.setAttribute('aria-label', b.title);
+        b.innerHTML = icon('bookmark', booked);
+        b.onclick = function (e) { e.stopPropagation(); toggleBookmark('instagram', p.id); };
+        foot.appendChild(b);
+      });
+      body.querySelectorAll('.ig-gen-placeholder > div[style*="border-radius"]').forEach(function (cta) {
+        cta.style.border = '0';
+        cta.style.borderRadius = '0';
+        cta.style.background = 'transparent';
+        cta.style.padding = '2px 0';
+      });
+      /* ins 头像统一英文首字母（含已收藏视图） */
+      body.querySelectorAll('.tweet[data-post-idx] .head > div:first-child').forEach(function (ava) {
+        var card = ava.closest('.tweet');
+        var idx = card && card.getAttribute('data-post-idx');
+        var p = idx != null ? (allPosts.instagram || [])[Number(idx)] : null;
+        var initial = displayInitial((p && p.name) || '?');
+        if (ava.textContent.trim() !== initial) ava.textContent = initial;
+        ava.style.background = 'color-mix(in srgb, var(--text) 9%, transparent)';
+        ava.style.color = 'var(--text)';
+        ava.style.fontSize = '14px';
+      });
+      body.querySelectorAll('.v43-saved-ig-card .ig-avatar').forEach(function (ava) {
+        var p = (allPosts.instagram || []).find(function (x) { return x && x.id === ava.closest('.v43-saved-ig-card').dataset.pid; });
+        if (p) {
+          var initial = displayInitial(p.name);
+          if (ava.textContent.trim() !== initial) ava.textContent = initial;
+        }
+      });
+    }
+  }
+
+  function flattenNativeButtons(body) {
+    body.querySelectorAll('#igNewPostBtn, #igRefreshBtn, .tw-btn-icon, .tw-act, .tw-tab, .tw-comment-send, .ig-more-btn, .ig-cmt-del, .ig-reply-del, .tw-post-del, .tw-cmt-del, .tw-reply-del, .tweet .row button')
+      .forEach(function (btn) { btn.classList.add('v43-flat'); });
+  }
+
+  /* ---------- 同步收敛入口（注册到 v38） ---------- */
+  function patch(body, platform) {
+    if (!body) return;
+    if (platform === 'instagram') ensureIgIds();
+    body.classList.toggle('v43-collapsed-tw', !!collapsed.twitter);
+    body.classList.toggle('v43-collapsed-ig', !!collapsed.instagram);
+    if (viewState[platform] === 'saved') {
+      var hasBar = body.querySelector('.v43-bar');
+      var isRightSaved = body.querySelector('.v43-saved-root');
+      if (!isRightSaved) {
+        if (platform === 'twitter') buildTwitterSaved(body);
+        else buildInstagramSaved(body);
+      } else if (hasBar && !hasBar.dataset.v43Bound) {
+        attachBarEvents(body, platform);
+      }
+      return;
+    }
+    /* 正常时间线：注入控制条与收藏键 */
+    var anchor = null;
+    if (platform === 'twitter') anchor = body.querySelector('.tw-tabs');
+    else {
+      var newPost = body.querySelector('#igNewPostBtn');
+      anchor = newPost ? newPost.closest('.row') : null;
+    }
+    if (!anchor) return;
+    var existing = body.querySelector('.v43-bar');
+    if (!existing) {
+      var bar = document.createElement('div');
+      bar.innerHTML = barHtml(platform);
+      var node = bar.firstElementChild;
+      anchor.parentNode.insertBefore(node, anchor.nextSibling);
+      existing = node;
+    }
+    flattenNativeButtons(body);
+    attachBarEvents(body, platform);
+    if (platform === 'instagram') body.classList.add('v43-ig-root');
+    patchBookmarkButtons(body, platform);
+  }
+
+  function rerender(platform) {
+    if (typeof currentApp !== 'undefined' && currentApp !== platform) return;
+    var body = document.getElementById('appBody');
+    if (!body || !apps || !apps[platform]) return;
+    apps[platform].render(body);
+  }
+
+  /* ---------- 包装渲染：先原样渲染，再同步套用 v43 状态 ---------- */
+  ['twitter', 'instagram'].forEach(function (platform) {
+    if (!apps || !apps[platform] || typeof apps[platform].render !== 'function') return;
+    var orig = apps[platform].render;
+    apps[platform].render = function () {
+      var res = orig.apply(this, arguments);
+      try { patch(document.getElementById('appBody'), platform); } catch (e) {}
+      return res;
+    };
+  });
+
+  /* ---------- 对外 API（供生成逻辑调用） ---------- */
+  window.__svSocialControlsV43 = {
+    config: config,
+    normPerson: normPerson,
+    samePerson: samePerson,
+    matchNames: matchNames,
+    clampComments: clampComments,
+    bookmarkedList: bookmarkedList,
+    toggleBookmark: toggleBookmark,
+    isCollapsed: isCollapsed,
+    setCollapsed: setCollapsed,
+    toggleSaved: function (platform) {
+      if (platform !== 'twitter' && platform !== 'instagram') return;
+      viewState[platform] = viewState[platform] === 'saved' ? 'feed' : 'saved';
+      rerender(platform);
+    },
+    savedCount: function (platform) { return bookmarkedList(platform).length; },
+    openPosterModal: openPosterModal,
+    openRangeModal: openRangeModal,
+    patch: patch
+  };
+
+  if (window.__svStabilizers) {
+    window.__svStabilizers.push({
+      id: 'desktop-social-controls-v43',
+      fn: function () {
+        var body = document.getElementById('appBody');
+        if (!body) return;
+        var app = (typeof currentApp !== 'undefined') ? currentApp : '';
+        if (app === 'twitter') patch(body, 'twitter');
+        else if (app === 'instagram') patch(body, 'instagram');
+      }
+    });
+  }
+})();
+</script>
+<script id="desktop-social-header-v44">
+/* ============================================================
+   Spider-Verse · 推特 / ins 收纳入口迁至标题栏 + 时间线零重建切换 v44
+   ------------------------------------------------------------
+   1 · 「收纳设置 / 展开设置」从内容区移入 App 标题栏右侧，与返回键、
+       英文标题同一行；仅推特与 ins 显示，状态沿用 v43 持久化键。
+   2 · 推特「为你推荐 / 正在关注」两套时间线一次渲染，切换时仅切换
+      容器类与 active 态，不重建 DOM，消除多层 MutationObserver 级联。
+   3 · 配合 v14 按钮签名缓存，彻底根除切换「正在关注」卡顿近一分钟。
+   可整层回滚：删除 id 为 desktop-social-header-v44 的 script 标签即可。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var STYLE_ID = 'desktop-social-header-v44-style';
+  var BTN_ID = 'v44SocialToggle';
+  var css = `
+/* ---------- A · 推特时间线零重建切换（两套推文同时存在，按归属显隐） ---------- */
+#appView #appBody .tw-wrap.tw-tab-foryou .tw-tweet[data-feed="following"],
+#appView #appBody .tw-wrap.tw-tab-following .tw-tweet[data-feed="foryou"] {
+  display: none !important;
+}
+
+/* 单条推文布局/样式隔离 + 屏外跳过渲染，长列表切换与滚动不卡顿 */
+#appView #appBody .tw-wrap .tw-tweet {
+  contain: layout style !important;
+  content-visibility: auto !important;
+  contain-intrinsic-size: auto 168px !important;
+}
+
+/* ---------- B · 内容区旧收纳行彻底隐藏 ---------- */
+#appView #appBody .v43-toggle-row { display: none !important; }
+
+/* ---------- C · 标题栏右侧收纳入口（推特 / ins 专属） ---------- */
+#appView #${BTN_ID} {
+  display: none !important;
+  margin-left: auto !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 3px !important;
+  min-height: 28px !important;
+  height: 28px !important;
+  padding: 0 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--muted) !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 1.2 !important;
+  letter-spacing: .01em !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  cursor: pointer !important;
+}
+#appView #${BTN_ID}[hidden] { display: none !important; }
+#appView.v44-social-header #${BTN_ID}:not([hidden]) {
+  display: inline-flex !important;
+}
+#appView #${BTN_ID}.is-collapsed {
+  color: var(--accent-2) !important;
+  font-weight: 650 !important;
+}
+#appView #${BTN_ID} svg {
+  width: 13px !important;
+  height: 13px !important;
+  flex: 0 0 13px !important;
+}
+/* 标题栏绝对居中时为右侧收纳键预留空间，避免文字重叠 */
+#appView.v44-social-header .app-header > .ed-title-stack,
+#appView.v44-social-header .app-header > h1 {
+  max-width: calc(100% - 188px) !important;
+}
+`;
+  var el = document.getElementById(STYLE_ID) || document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = css;
+  if (!el.parentNode) document.head.appendChild(el);
+
+  function chevron(up) {
+    var d = up ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+  }
+  function platformOf() {
+    var app = (typeof currentApp !== 'undefined') ? currentApp : '';
+    return (app === 'twitter' || app === 'instagram') ? app : null;
+  }
+  function sync() {
+    var header = document.querySelector('#appView .app-header');
+    var view = document.getElementById('appView');
+    if (!header || !view) return;
+    var platform = platformOf();
+    var btn = document.getElementById(BTN_ID);
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = BTN_ID;
+      btn.className = 'v14-skip';
+      var sb = document.getElementById('appSettingsBtn');
+      if (sb && sb.parentNode === header) header.insertBefore(btn, sb.nextSibling);
+      else header.appendChild(btn);
+    }
+    view.classList.toggle('v44-social-header', !!platform);
+    btn.hidden = !platform;
+    if (!platform) {
+      btn.onclick = null;
+      return;
+    }
+    var ctrl = window.__svSocialControlsV43;
+    var isCol = ctrl && typeof ctrl.isCollapsed === 'function' ? ctrl.isCollapsed(platform) : false;
+    btn.classList.toggle('is-collapsed', isCol);
+    btn.setAttribute('aria-expanded', isCol ? 'false' : 'true');
+    btn.title = isCol ? '展开顶层设置' : '收纳顶层设置';
+    btn.innerHTML = chevron(isCol) + '<span>' + (isCol ? '展开设置' : '收纳设置') + '</span>';
+    btn.onclick = function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!ctrl || typeof ctrl.setCollapsed !== 'function') return;
+      ctrl.setCollapsed(platform, !ctrl.isCollapsed(platform));
+      sync();
+      var body = document.getElementById('appBody');
+      if (body && apps && apps[platform] && typeof apps[platform].render === 'function') {
+        apps[platform].render(body);
+      }
+    };
+  }
+
+  sync();
+  if (typeof MutationObserver !== 'undefined') {
+    var header = document.querySelector('#appView .app-header');
+    if (header) {
+      var applying = false;
+      new MutationObserver(function () {
+        if (applying) return;
+        applying = true;
+        try { sync(); } finally { applying = false; }
+      }).observe(header, { childList: true });
+    }
+  }
+  (window.__svStabilizers = window.__svStabilizers || []).push({
+    id: 'desktop-social-header-v44',
+    fn: sync
+  });
+})();
+
+</script>
+<script id="desktop-twitter-bar-restore-v47">
+/* ============================================================
+   Spider-Verse · 推特 / ins 三项控制条常驻恢复 v47
+   ------------------------------------------------------------
+   问题：展开态下推特的「收藏 / 发贴 / 评论」控制条偶尔整行消失，
+         标题栏却仍显示「收纳设置」。根因为控制条依赖单次 patch 注入，
+         任意后续 innerHTML / 样式覆盖或未同步的折叠类都会让它丢失。
+   修复：
+     1 · CSS 提高展开态控制条优先级，禁止被遗留规则 display:none；
+     2 · 折叠类严格以 v43 isCollapsed() 为唯一真源，清除陈旧类；
+     3 · 对 #appBody 做轻量 childList 观察（rAF 合并、零布局读取），
+         缺失时立即按原位置重建并绑定事件；注册到 v38 首帧事务。
+   可整层回滚：删除 id 为 desktop-twitter-bar-restore-v47 的 script 标签。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var STYLE_ID = 'desktop-twitter-bar-restore-v47-style';
+  var css = `
+/* 展开态最高优先级：三项入口行永远可见，压过任何遗留隐藏规则 */
+#appView #appBody:not(.v43-collapsed-tw) .tw-tabs + div.v43-bar,
+#appView #appBody:not(.v43-collapsed-tw) .tw-tabs + .v43-bar {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  height: auto !important;
+  max-height: none !important;
+  border: 0 !important;
+  border-bottom: 0 !important;
+  background: transparent !important;
+}
+#appView #appBody:not(.v43-collapsed-ig).v43-ig-root > div:first-child > .v43-bar {
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  height: auto !important;
+  max-height: none !important;
+}
+/* 三项入口文字与点击区稳定不换行、不被裁切 */
+#appView #appBody .tw-tabs + div.v43-bar .v43-chip,
+#appView #appBody.v43-ig-root .v43-bar .v43-chip {
+  display: inline-flex !important;
+  color: var(--text) !important;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+`;
+  var el = document.getElementById(STYLE_ID) || document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = css;
+  if (!el.parentNode) document.head.appendChild(el);
+
+  var pending = false;
+  function platformOf() {
+    var app = (typeof currentApp !== 'undefined') ? currentApp : '';
+    return (app === 'twitter' || app === 'instagram') ? app : null;
+  }
+
+  function enforce() {
+    pending = false;
+    var body = document.getElementById('appBody');
+    var platform = platformOf();
+    var ctrl = window.__svSocialControlsV43;
+    if (!body || !platform || !ctrl || typeof ctrl.patch !== 'function') return;
+
+    /* 折叠类以 v43 状态为唯一真源，清除陈旧折叠类 */
+    body.classList.toggle('v43-collapsed-tw', !!ctrl.isCollapsed('twitter'));
+    body.classList.toggle('v43-collapsed-ig', !!ctrl.isCollapsed('instagram'));
+
+    /* 已收藏视图由 v43 自行构建，不干预 */
+    if (body.querySelector('.v43-saved-root')) return;
+
+    var anchor = null;
+    if (platform === 'twitter') anchor = body.querySelector('.tw-tabs');
+    else {
+      var np = body.querySelector('#igNewPostBtn');
+      anchor = np ? np.closest('.row') : null;
+    }
+    if (!anchor || !anchor.parentNode) return;
+
+    var bar = body.querySelector('.v43-bar');
+    /* 空壳 / 平台错位 / 事件未绑定：清掉后由 v43 原样重建三枚入口 */
+    if (bar && (!bar.querySelector('[data-v43]') || bar.dataset.platform !== platform || !bar.dataset.v43Bound)) {
+      bar.remove();
+      bar = null;
+    }
+    if (!bar) {
+      try { ctrl.patch(body, platform); } catch (e) {}
+      bar = body.querySelector('.v43-bar');
+    }
+    /* 位置错位时归位到动作行正下方 */
+    if (bar && bar.previousSibling !== anchor) {
+      anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+    }
+    /* 展开态清除可能残留的内联隐藏，确保三枚入口可见 */
+    if (bar && !ctrl.isCollapsed(platform)) {
+      bar.style.removeProperty('display');
+      bar.style.removeProperty('visibility');
+      bar.style.removeProperty('opacity');
+      bar.style.removeProperty('height');
+      bar.style.removeProperty('max-height');
+    }
+  }
+
+  function schedule() {
+    if (pending) return;
+    pending = true;
+    requestAnimationFrame(enforce);
+  }
+
+  /* 首帧同步执行，后续 DOM 变动同帧合并，绝不触发级联 */
+  enforce();
+  if (typeof MutationObserver !== 'undefined') {
+    /* 观察稳定的 #appView 容器：#appBody 在切屏时可能被重建 */
+    var viewEl = document.getElementById('appView');
+    if (viewEl) {
+      new MutationObserver(function (muts) {
+        for (var i = 0; i < muts.length; i++) {
+          var m = muts[i];
+          if (m.type === 'childList' && (!m.addedNodes.length && !m.removedNodes.length)) continue;
+          var t = m.target;
+          if (!t || (t.nodeType === 1 && !(t.id === 'appBody' || (t.closest && t.closest('#appBody'))))) continue;
+          if (m.type === 'childList' || m.type === 'attributes') {
+            schedule();
+            return;
+          }
+        }
+      }).observe(viewEl, {
+        childList: true, subtree: true,
+        attributes: true, attributeFilter: ['class', 'style']
+      });
+    }
+  }
+  /* 标题栏收纳切换后立即强制一次（不依赖观察器时序） */
+  document.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('#v44SocialToggle')) {
+      enforce();
+    }
+  }, false);
+
+  (window.__svStabilizers = window.__svStabilizers || []).push({
+    id: 'desktop-twitter-bar-restore-v47',
+    fn: enforce
+  });
+  window.__svEnforceSocialBarV47 = enforce;
+})();
+
 </script>
 </body>
 </html>
