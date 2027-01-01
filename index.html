@@ -33259,12 +33259,25 @@ body[data-wstyle="chrome"] #desktop .ios-dock {
     if (!w) return;
     var frameId = kind === 'square' ? 'iwPhotoSquareFrame' : 'iwPhotoCircleFrame';
     var label = kind === 'square' ? '方卡' : '圆卡';
+    /* 防止重写 innerHTML 抹掉已由 IndexedDB 加载的自定义图片 */
+    var prevImg = w.querySelector('.iw-photo-frame > img');
+    var prevSrc = prevImg ? prevImg.getAttribute('src') : '';
     w.innerHTML =
       '<button class="iw-card-edit" type="button" data-card-edit="' + kind + '" aria-label="编辑' + label + '文字" title="编辑' + label + '文字">' + PENCIL_SVG + '</button>' +
       '<div class="iw-card-media"><div class="iw-photo-frame" id="' + frameId + '">' +
         '<span class="iw-photo-hint">' + UPLOAD_SVG + '<span>上传图片</span></span></div></div>' +
       '<div class="iw-card-caption-box" data-card-caption-box="' + kind + '" title="点击编辑文字">' +
         '<div class="iw-card-caption" data-card-caption="' + kind + '"></div></div>';
+    if (prevSrc) {
+      var freshFrame = w.querySelector('.iw-photo-frame');
+      var restoredImg = document.createElement('img');
+      restoredImg.alt = '自定义图片';
+      restoredImg.src = prevSrc;
+      freshFrame.insertBefore(restoredImg, freshFrame.firstChild);
+      var freshHint = freshFrame.querySelector('.iw-photo-hint');
+      if (freshHint) freshHint.style.setProperty('display', 'none', 'important');
+      freshFrame.classList.add('has-image');
+    }
   });
 
   /* ============================================================
@@ -46267,6 +46280,159 @@ button.pov-opt:not(#__so1):not(#__so2):not(#__so3) {
     }
     if (++tries > 120) { clearInterval(timer); show(); } // 兜底 12s
   }, 100);
+})();
+</script>
+
+<script id="desktop-photo-persist-v51">
+/* ============================================================
+   Spider-Verse · 桌面自定义图片持久化守护 v51
+   根因：v5 桌面规范在初始化时重写方卡 / 圆卡的 innerHTML，抹掉
+         IndexedDB 已加载的 <img>；之后各增量补丁仅重新读取个人简介
+         封面（COVER_ID），方卡 / 圆卡没有二次恢复，导致图片间歇性
+         「消失」，而个人简介背景照片始终正常。
+   修复：
+     1 · 建立方卡 / 圆卡 / 个人简介封面的权威内存镜像（首次从 IndexedDB
+         读取，写 / 删操作即时同步），并在所有补丁之后无条件补回 DOM；
+     2 · 覆盖主卡与克隆卡的同一 key 全部 frame，结合 MutationObserver
+         防止任何后续 DOM 重建再次抹掉图片；
+     3 · 包装 dbHelper.saveImage / deleteImage，上传即全量同步、移除即
+         全量清除，不干扰用户主动「移除图片」。
+   可整层回滚：删除 id 为 desktop-photo-persist-v51 的 script 标签。
+   ============================================================ */
+(function () {
+  'use strict';
+  var KEYS = {
+    square: 'ios_widget_photo_square',
+    circle: 'ios_widget_photo_circle',
+    cover: 'ios_widget_profile_cover'
+  };
+  var cache = Object.create(null);
+  var known = Object.create(null);
+
+  function framesOf(kind) {
+    var sel = kind === 'cover'
+      ? '#desktop .iw-pf-cover, #desktop #iwPCover'
+      : (kind === 'square'
+          ? '#desktop #iwPhotoSquareFrame, #desktop .ios-widget--photo-square .iw-photo-frame'
+          : '#desktop #iwPhotoCircleFrame, #desktop .ios-widget--photo-circle .iw-photo-frame');
+    return Array.prototype.slice.call(document.querySelectorAll(sel));
+  }
+  function hintOf(frame) {
+    return frame.querySelector('.iw-photo-hint, .iw-pf-cover-hint');
+  }
+  function applyToFrame(frame, src) {
+    if (!frame) return;
+    var img = frame.querySelector(':scope > img');
+    if (src) {
+      if (!img) {
+        img = document.createElement('img');
+        img.alt = '自定义图片';
+        frame.insertBefore(img, frame.firstChild);
+      }
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      frame.classList.add('has-image');
+      var hint = hintOf(frame);
+      if (hint) hint.style.setProperty('display', 'none', 'important');
+    } else {
+      if (img) img.remove();
+      frame.classList.remove('has-image');
+      var hint2 = hintOf(frame);
+      if (hint2) hint2.style.removeProperty('display');
+    }
+  }
+  function paint(kind) {
+    if (!known[kind]) return;
+    var src = cache[kind] || '';
+    var frames = framesOf(kind);
+    for (var i = 0; i < frames.length; i++) {
+      var f = frames[i];
+      var img = f.querySelector(':scope > img');
+      var cur = img ? img.getAttribute('src') : '';
+      if (src && cur !== src) applyToFrame(f, src);
+      else if (!src && img) applyToFrame(f, '');
+      else if (src) {
+        f.classList.add('has-image');
+        var hint = hintOf(f);
+        if (hint && hint.style.display !== 'none') hint.style.setProperty('display', 'none', 'important');
+      }
+    }
+  }
+  function load(kind) {
+    if (typeof dbHelper === 'undefined' || !dbHelper.getImage) return Promise.resolve();
+    return dbHelper.getImage(KEYS[kind]).then(function (d) {
+      /* 首次读取确立权威值；后续以 saveImage / deleteImage 包装为准，防乱序覆盖 */
+      if (!known[kind]) {
+        cache[kind] = d || '';
+        known[kind] = true;
+        paint(kind);
+      }
+    }).catch(function () { known[kind] = true; });
+  }
+  function sync(op, id, dataUrl) {
+    for (var k in KEYS) {
+      if (KEYS[k] === id) {
+        cache[k] = op === 'save' ? (dataUrl || '') : '';
+        known[k] = true;
+        paint(k);
+      }
+    }
+  }
+  function restoreAll() {
+    ['square', 'circle', 'cover'].forEach(function (k) {
+      if (known[k]) paint(k); else load(k);
+    });
+  }
+
+  if (typeof dbHelper !== 'undefined') {
+    if (typeof dbHelper.saveImage === 'function') {
+      var origSave = dbHelper.saveImage.bind(dbHelper);
+      dbHelper.saveImage = function (id, dataUrl) {
+        return origSave(id, dataUrl).then(function (res) {
+          sync('save', id, dataUrl);
+          return res;
+        });
+      };
+    }
+    if (typeof dbHelper.deleteImage === 'function') {
+      var origDel = dbHelper.deleteImage.bind(dbHelper);
+      dbHelper.deleteImage = function (id) {
+        return origDel(id).then(function (res) {
+          sync('del', id);
+          return res;
+        });
+      };
+    }
+  }
+
+  /* 在所有 v* 补丁之后发起，彻底避开 v5 的 DOM 重写竞态 */
+  ['square', 'circle', 'cover'].forEach(load);
+  window.addEventListener('load', restoreAll);
+  window.addEventListener('focus', restoreAll);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) restoreAll(); });
+
+  if (typeof MutationObserver !== 'undefined') {
+    var pending = false;
+    var host = document.getElementById('desktop') || document.body;
+    if (host) {
+      new MutationObserver(function (muts) {
+        if (pending) return;
+        var hit = false;
+        for (var i = 0; i < muts.length; i++) {
+          if (muts[i].type === 'childList' &&
+              (muts[i].removedNodes.length || muts[i].addedNodes.length)) { hit = true; break; }
+        }
+        if (!hit) return;
+        pending = true;
+        requestAnimationFrame(function () { pending = false; restoreAll(); });
+      }).observe(host, { childList: true, subtree: true });
+    }
+  }
+
+  window.__svRestoreDesktopPhotos = restoreAll;
+  (window.__svStabilizers = window.__svStabilizers || []).push({
+    id: 'desktop-photo-persist-v51',
+    fn: restoreAll
+  });
 })();
 </script>
 </body>
