@@ -10111,6 +10111,31 @@ body.querySelectorAll(".c-ref-trigger").forEach(btn => {
         get c2() { return window.__svThemeV33.seeds[this.id].b; },
         get steps() { return window.__svThemeV33.steps(this.id); },
         get css() { return window.__svThemeV33.cssOf(this.id); }
+      },
+      /* v53 · 三套独立视觉预设（CSS 由 desktop-theme-presets-v53 注册表统一提供） */
+      {
+        id: "liquid-glass",
+        name: "🫧 液体玻璃", tag: "清透玻璃 · 暖红暗夜",
+        get c1() { return "#0e0809"; },
+        get c2() { return "#f44940"; },
+        get steps() { return ["#0e0809", "#410e12", "#8e2019", "#f44940", "#fff1f2"]; },
+        get css() { return (window.__svThemeExtras && window.__svThemeExtras.cssOf("liquid-glass")) || ""; }
+      },
+      {
+        id: "crimson-glow",
+        name: "🔴 黑红磨砂", tag: "猩红发光面板 · 深色",
+        get c1() { return "#11080b"; },
+        get c2() { return "#e34243"; },
+        get steps() { return ["#0e0809", "#241112", "#7b191a", "#e34243", "#ffe5e6"]; },
+        get css() { return (window.__svThemeExtras && window.__svThemeExtras.cssOf("crimson-glow")) || ""; }
+      },
+      {
+        id: "translucent-crimson",
+        name: "🍷 黑红液体玻璃", tag: "清透猩红 · 深色",
+        get c1() { return "#0e0809"; },
+        get c2() { return "#f44940"; },
+        get steps() { return ["#0e0809", "#351617", "#a71f15", "#f44940", "#fff1f2"]; },
+        get css() { return (window.__svThemeExtras && window.__svThemeExtras.cssOf("translucent-crimson")) || ""; }
       }
     ];
     const presetGrid = body.querySelector("#themePresetGrid");
@@ -31018,6 +31043,12 @@ body { background:#140F0E; }
     if (!silent && typeof toast === 'function') toast('已应用色系：' + p.name);
     setTimeout(refreshWidgets, 60);
   }
+  /* v53：对外暴露原生色板应用函数，供主题切换层直接调用；
+     避免在按钮自身 click 事件里对同一按钮再次 .click()（浏览器会忽略嵌套 click），
+     导致「从主题预设切回原创色板」时样式被清空、退回默认配色。 */
+  window.__svApplyPaletteNative = applyPalette;
+  window.__svPaletteCssFallback = window.__svPaletteCssFallback || {};
+  PALETTES.forEach(function (pal) { window.__svPaletteCssFallback[pal.id] = pal.css; });
   applyPalette(localStorage.getItem(PALETTE_KEY) || 'silver-weave', true);
 
   /* 在「外观」App 的主题预设网格追加 3 个原创色系入口 */
@@ -31852,7 +31883,12 @@ body { background:#140F0E; }
         });
       });
       box.querySelectorAll('[data-iw-pal]').forEach(function (b) {
-        b.addEventListener('click', function () { applyPalette(b.getAttribute('data-iw-pal')); });
+        b.addEventListener('click', function () {
+          var pid = b.getAttribute('data-iw-pal');
+          /* v53：统一走主题切换层，切色板时同步清掉主题预设 CSS，避免两套色系叠加 */
+          if (typeof window.__svApplyThemeV52 === 'function') window.__svApplyThemeV52('palette', pid);
+          else applyPalette(pid);
+        });
       });
     };
   }
@@ -35936,6 +35972,10 @@ svg.app-glyph-fill,
   }
   /* applyPalette 位于原脚本闭包内；通过触发对应色板按钮调用原始逻辑 */
   function applyPaletteSafe(id) {
+    /* v53：直接调用原生色板实现，不再对按钮做嵌套 click */
+    if (typeof window.__svApplyPaletteNative === 'function') {
+      try { window.__svApplyPaletteNative(id, true); return; } catch (e) {}
+    }
     var btn = document.querySelector('#themePresetGrid .ios-palette-btn[data-palette="' + id + '"]');
     if (btn) btn.click();
   }
@@ -45597,29 +45637,1247 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
   window.__svUpdateMsgPreviewV51 = updatePreview;
 })();
 </script>
+<script id="desktop-theme-presets-v53">
+/* ============================================================
+   Spider-Verse · 独立视觉预设注册表 v53 / 主题名优化 v55
+   ------------------------------------------------------------
+   注册三套与既有 5 套 v33 / 3 套原创色板并列的独立外观预设：
+     · liquid-glass         液态玻璃（全透明 · 透镜局部液化）
+     · crimson-glow         黑红磨砂（磨砂颗粒 · 猩红发光面板）
+     · translucent-crimson  清透猩红（黑红液体玻璃 · 全组件透明底）
+   三套 CSS 以用户提供的最新原稿为基底（内建 v52 自定义壁纸兼容），
+   首行声明 @layer sv-finish 以让本层 !important 压过其他层级；
+   末尾追加「主题名优化 + 可读性统合」：
+     · 去除 SVG backdrop-filter 折射与动态光带（静态、轻量、不卡顿）；
+     · 封面默认蜘蛛徽标由 86% 调小到 54%；
+     · 局部液化由 desktop-glass-lens-v55 的 .sv-lens 透镜层完成。
+   由 v52 主题切换层按 @sv-theme-preset:<id> 标记识别归属，切换即整块替换。
+   可整层回滚：删除本 script 与 desktop-glass-lens-v55。
+   ============================================================ */
+(function () {
+  'use strict';
+  var CSS_LIQUID = `@layer sv-finish;
+/*
+ * 蜘蛛侠世界模拟器 · 液态玻璃
+ * 将本文件的全部内容粘贴到模拟器。
+ * 桌面第 3 屏 → 外观 → 主题与壁纸 → 自定义 CSS 主题 → 应用 CSS
+ */
+/* 全局颜色 */
+:root, :root body, :root .device {
+  --bg: #0e0809 !important;
+  --panel: #211011 !important;
+  --panel-2: #351617 !important;
+  --line: #673031 !important;
+  --text: #fff1f2 !important;
+  --muted: #d3aaab !important;
+  --accent: #f44940 !important;
+  --accent-2: #e43536 !important;
+  --pal-1: #f44940 !important;
+  --pal-2: #d74748 !important;
+  --pal-3: #361415 !important;
+  --pal-4: #211011 !important;
+  --pal-5: #0e0809 !important;
+  --pal-ink: #fff1f2 !important;
+  --pal-ink-accent: #ff8a8b !important;
+  --pal-ink-alt: #e28182 !important;
+  --pal-stroke: #ff6d6e2f !important;
+  --pal-tint: #f2393a1e !important;
+  --pal-glass: #32101183 !important;
+  --card-title-color: #fff1f2 !important;
+  --header-title-color: #fff1f2 !important;
+  --sidebar-title-color: #ffe3e4 !important;
+  --sidebar-text-color: #ebcbcc !important;
+  --dialogue-color: #f3d8d9 !important;
+  --bubble-me-bg: #521a1b !important;
+  --bubble-them-bg: #251213 !important;
+  --bubble-them-text: #fff1f2 !important;
+  --input-comment-bg: #211011 !important;
+  --input-comment-text: #fff1f2 !important;
+  --app-header-bg: #180d0edc !important;
+  --refresh-color: #ff6465 !important;
+  --v14-bar: #241112ca !important;
+  --v14-bar-line: #ff80812f !important;
+  --v14-track: #673031 !important;
+  --v14-fill-a: #aa1e1f !important;
+  --v14-fill-b: #801617 !important;
+  --v14-elev: #251213 !important;
+  --v14-paper: #1d1011 !important;
+  --v14-notch: #070507 !important;
+  --v14-field-bg: #321718 !important;
+  --v14-btn-bg: #391617 !important;
+  --v14-btn-line: #e9696a50 !important;
+  --v14-btn-ink: #fff1f2 !important;
+  --v14-ink: #fff1f2 !important;
+  --v14-muted: #d3aaab !important;
+}
+body, .device { background-color: var(--bg) !important; color: var(--text) !important; }
+/* 渐变仅用于默认壁纸，兼容站点样式规则与行内图片两种上传方式。 */
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("]) {
+  background: var(--sv-wall) !important;
+}
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("])::before,
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("])::after,
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("]) .v39-dots {
+  opacity: 0 !important;
+}
+/* 个人简介默认封面与蜘蛛标志 */
+.device #desktop#desktop .iw-pf-cover:not([style*="url("]):not(:has(img[src])) {
+  background: var(--sv-cover) !important;
+}
+.device #desktop#desktop .iw-pf-cover:not([style*="url("]):not(:has(img[src]))::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  width: auto;
+  height: 54%;
+  aspect-ratio: 184 / 244;
+  transform: translate(-50%, -50%);
+  background-color: var(--sv-mark);
+  clip-path: polygon(
+    28.26% 57.79%, 28.26% 56.97%, 27.72% 56.97%, 28.26% 43.44%, 29.89% 42.21%, 33.70% 40.98%,
+    35.87% 38.93%, 36.96% 38.93%, 38.04% 38.11%, 38.04% 37.30%, 32.61% 37.70%, 32.61% 38.11%,
+    30.98% 38.11%, 30.43% 38.93%, 29.35% 38.93%, 27.72% 40.57%, 26.63% 40.57%, 25.00% 42.21%,
+    23.91% 42.21%, 21.74% 44.26%, 20.65% 44.26%, 18.48% 46.31%, 17.39% 46.31%, 15.22% 48.36%,
+    14.13% 48.36%, 10.87% 51.23%, 9.78% 51.23%, 6.52% 53.69%, 6.52% 65.16%, 7.07% 65.16%,
+    7.61% 71.72%, 8.15% 71.72%, 8.15% 74.18%, 8.70% 74.18%, 8.70% 76.23%, 9.24% 76.23%,
+    9.24% 78.28%, 9.78% 78.28%, 11.41% 84.84%, 11.96% 84.84%, 11.96% 86.07%, 12.50% 86.07%,
+    14.13% 90.57%, 13.04% 90.16%, 11.96% 87.70%, 10.87% 87.30%, 10.87% 86.48%, 9.78% 85.66%,
+    9.78% 84.43%, 8.15% 82.79%, 8.15% 81.56%, 6.52% 79.92%, 6.52% 78.69%, 5.98% 78.69%,
+    5.98% 77.46%, 5.43% 77.46%, 5.43% 76.23%, 4.89% 76.23%, 4.89% 75.00%, 4.35% 75.00%,
+    4.35% 73.77%, 3.80% 73.77%, 3.80% 72.13%, 3.26% 72.13%, 3.26% 70.49%, 2.72% 70.49%,
+    2.72% 68.85%, 2.17% 68.85%, 2.17% 67.21%, 1.63% 67.21%, 1.09% 61.89%, 0.54% 61.89%,
+    0.00% 49.59%, 4.35% 50.00%, 4.89% 49.18%, 5.98% 49.18%, 7.07% 47.95%, 8.15% 47.95%,
+    10.87% 45.90%, 11.96% 45.90%, 13.04% 44.67%, 14.13% 44.67%, 15.76% 43.03%, 16.85% 43.03%,
+    18.48% 41.39%, 19.57% 41.39%, 28.26% 34.84%, 29.35% 34.84%, 29.35% 34.43%, 38.59% 34.43%,
+    38.59% 33.61%, 36.96% 33.61%, 36.96% 33.20%, 29.89% 32.38%, 29.89% 32.79%, 27.72% 32.79%,
+    27.72% 33.20%, 25.54% 33.20%, 25.54% 33.61%, 19.02% 34.84%, 19.02% 35.25%, 17.93% 35.25%,
+    16.85% 36.07%, 15.22% 36.07%, 15.22% 36.48%, 14.13% 36.48%, 11.96% 37.70%, 10.33% 37.70%,
+    10.33% 37.30%, 8.15% 36.89%, 7.61% 36.07%, 6.52% 36.07%, 5.43% 35.25%, 5.43% 34.43%,
+    4.35% 34.02%, 6.52% 23.36%, 7.07% 23.36%, 7.07% 21.72%, 7.61% 21.72%, 7.61% 20.49%,
+    8.15% 20.49%, 8.15% 18.85%, 8.70% 18.85%, 8.70% 17.62%, 9.24% 17.62%, 9.78% 14.75%,
+    10.87% 13.93%, 11.41% 11.48%, 11.96% 11.48%, 15.76% 4.92%, 16.85% 4.51%, 16.85% 3.69%,
+    17.93% 3.28%, 19.02% 1.23%, 20.11% 0.82%, 20.11% 2.05%, 19.57% 2.05%, 19.57% 2.87%,
+    18.48% 3.69%, 18.48% 4.92%, 17.93% 4.92%, 17.93% 6.15%, 16.85% 6.97%, 16.85% 8.20%,
+    16.30% 8.20%, 16.30% 9.43%, 15.76% 9.43%, 15.76% 10.66%, 15.22% 10.66%, 15.22% 12.30%,
+    14.67% 12.30%, 14.67% 13.52%, 14.13% 13.52%, 14.13% 15.16%, 13.59% 15.16%, 13.04% 19.26%,
+    12.50% 19.26%, 11.96% 25.41%, 11.41% 25.41%, 11.41% 32.38%, 11.96% 32.79%, 20.65% 31.56%,
+    20.65% 31.15%, 24.46% 30.74%, 24.46% 30.33%, 26.09% 30.33%, 26.09% 29.92%, 27.72% 29.92%,
+    27.72% 29.51%, 29.35% 29.51%, 29.35% 29.10%, 32.07% 29.10%, 32.07% 28.69%, 39.67% 30.74%,
+    39.67% 29.92%, 36.41% 27.87%, 30.98% 27.87%, 30.98% 28.28%, 26.09% 28.28%, 26.09% 28.69%,
+    19.57% 29.10%, 16.30% 26.64%, 16.30% 23.36%, 16.85% 23.36%, 16.85% 20.90%, 17.39% 20.90%,
+    17.39% 18.85%, 17.93% 18.85%, 19.02% 13.93%, 19.57% 13.93%, 20.65% 10.25%, 21.74% 9.43%,
+    22.28% 6.97%, 22.83% 6.97%, 26.09% 1.23%, 27.17% 0.82%, 27.17% 0.00%, 27.72% 0.00%,
+    27.72% 1.23%, 27.17% 1.23%, 27.17% 2.46%, 26.63% 2.46%, 26.63% 4.10%, 26.09% 4.10%,
+    26.09% 5.74%, 25.54% 5.74%, 25.54% 7.38%, 25.00% 7.38%, 25.00% 9.02%, 24.46% 9.02%,
+    24.46% 11.07%, 23.91% 11.07%, 23.91% 12.70%, 23.37% 12.70%, 23.37% 15.98%, 22.83% 15.98%,
+    22.83% 19.26%, 22.28% 19.26%, 22.28% 25.00%, 23.91% 25.00%, 23.91% 25.41%, 38.59% 25.00%,
+    42.39% 28.28%, 44.02% 28.28%, 46.20% 26.23%, 47.28% 26.23%, 46.20% 28.69%, 47.83% 28.69%,
+    47.83% 28.28%, 48.37% 28.69%, 52.17% 28.69%, 52.17% 28.28%, 53.80% 28.69%, 53.26% 26.23%,
+    55.98% 28.28%, 57.61% 28.28%, 61.41% 25.00%, 64.13% 25.00%, 64.13% 25.41%, 76.09% 25.41%,
+    76.09% 25.00%, 77.72% 25.00%, 78.26% 24.59%, 78.26% 16.39%, 77.72% 16.39%, 77.72% 12.70%,
+    77.17% 12.70%, 76.09% 5.33%, 75.54% 5.33%, 75.54% 3.69%, 75.00% 3.69%, 75.00% 2.05%,
+    74.46% 2.05%, 74.46% 0.82%, 75.00% 0.82%, 77.17% 4.51%, 77.72% 4.51%, 77.72% 5.33%,
+    78.26% 5.33%, 78.26% 6.56%, 78.80% 6.56%, 78.80% 7.79%, 79.89% 8.61%, 79.89% 10.25%,
+    80.43% 10.25%, 80.43% 11.48%, 80.98% 11.48%, 80.98% 13.11%, 81.52% 13.11%, 81.52% 14.34%,
+    82.07% 14.34%, 82.61% 18.03%, 83.15% 18.03%, 83.15% 20.90%, 83.70% 20.90%, 83.70% 23.77%,
+    84.24% 23.77%, 84.24% 26.64%, 82.61% 27.87%, 81.52% 27.87%, 80.43% 29.10%, 79.89% 28.69%,
+    69.02% 28.28%, 69.02% 27.87%, 63.59% 27.87%, 60.33% 29.92%, 60.33% 30.74%, 61.41% 30.74%,
+    62.50% 29.92%, 64.13% 29.92%, 64.13% 29.51%, 65.76% 29.51%, 65.76% 29.10%, 70.11% 29.10%,
+    70.11% 29.51%, 72.28% 29.51%, 72.28% 29.92%, 73.91% 29.92%, 73.91% 30.33%, 75.54% 30.33%,
+    75.54% 30.74%, 77.72% 30.74%, 77.72% 31.15%, 79.89% 31.15%, 79.89% 31.56%, 88.04% 32.79%,
+    88.59% 32.38%, 88.04% 18.85%, 87.50% 18.85%, 86.96% 14.34%, 86.41% 14.34%, 85.87% 11.07%,
+    85.33% 11.07%, 85.33% 9.84%, 84.78% 9.84%, 84.78% 8.20%, 84.24% 8.20%, 84.24% 6.97%,
+    83.70% 6.97%, 83.70% 5.74%, 83.15% 5.74%, 83.15% 4.51%, 82.61% 4.51%, 82.61% 3.28%,
+    82.07% 3.28%, 82.07% 2.05%, 81.52% 2.05%, 81.52% 1.23%, 82.07% 1.23%, 82.61% 2.46%,
+    83.70% 2.87%, 84.24% 4.51%, 85.33% 4.92%, 87.50% 9.02%, 88.04% 9.02%, 88.04% 10.25%,
+    89.67% 11.89%, 89.67% 13.11%, 90.22% 13.11%, 90.22% 14.34%, 90.76% 14.34%, 90.76% 15.57%,
+    91.30% 15.57%, 91.30% 17.21%, 91.85% 17.21%, 92.93% 21.72%, 93.48% 21.72%, 94.02% 25.82%,
+    94.57% 25.82%, 95.65% 34.02%, 93.48% 36.07%, 92.39% 36.07%, 90.22% 37.70%, 88.04% 37.70%,
+    88.04% 37.30%, 86.96% 37.30%, 86.96% 36.89%, 85.87% 36.89%, 83.70% 35.66%, 77.72% 34.43%,
+    76.63% 33.61%, 69.57% 32.79%, 69.57% 32.38%, 69.02% 32.79%, 63.04% 33.20%, 63.04% 33.61%,
+    61.41% 33.61%, 61.41% 34.43%, 71.20% 34.43%, 76.63% 38.93%, 77.72% 38.93%, 79.89% 40.98%,
+    80.98% 40.98%, 83.15% 43.03%, 84.24% 43.03%, 85.87% 44.67%, 86.96% 44.67%, 88.59% 46.31%,
+    91.30% 47.13%, 94.57% 49.59%, 95.65% 49.59%, 95.65% 50.00%, 100.00% 49.59%, 99.46% 59.84%,
+    98.91% 59.84%, 98.91% 62.70%, 98.37% 62.70%, 98.37% 65.16%, 97.83% 65.16%, 97.83% 67.62%,
+    97.28% 67.62%, 96.20% 72.54%, 95.65% 72.54%, 93.48% 78.69%, 92.39% 79.51%, 92.39% 80.74%,
+    91.30% 81.56%, 91.30% 82.79%, 90.76% 82.79%, 88.04% 87.70%, 86.96% 88.11%, 86.41% 89.75%,
+    85.33% 90.57%, 84.78% 90.16%, 85.33% 90.16%, 85.33% 88.93%, 86.41% 88.11%, 86.41% 86.89%,
+    86.96% 86.89%, 86.96% 85.66%, 87.50% 85.66%, 87.50% 84.43%, 88.04% 84.43%, 88.04% 82.79%,
+    88.59% 82.79%, 88.59% 81.56%, 89.13% 81.56%, 89.13% 79.92%, 89.67% 79.92%, 89.67% 78.28%,
+    90.22% 78.28%, 90.22% 76.64%, 90.76% 76.64%, 90.76% 75.00%, 91.30% 75.00%, 91.85% 70.08%,
+    92.39% 70.08%, 92.93% 63.93%, 93.48% 63.93%, 93.48% 53.69%, 90.76% 51.64%, 89.67% 51.64%,
+    86.96% 49.18%, 85.87% 49.18%, 83.70% 47.13%, 82.61% 47.13%, 80.43% 45.08%, 79.35% 45.08%,
+    77.17% 43.03%, 76.09% 43.03%, 74.46% 41.39%, 73.37% 41.39%, 71.20% 39.34%, 70.11% 39.34%,
+    69.02% 38.11%, 64.67% 37.70%, 64.67% 37.30%, 62.50% 37.30%, 62.50% 38.11%, 64.13% 39.34%,
+    65.22% 39.34%, 66.85% 40.98%, 67.93% 40.98%, 68.48% 41.80%, 69.57% 41.80%, 70.11% 42.62%,
+    71.20% 42.62%, 72.28% 43.44%, 71.74% 65.57%, 71.20% 65.57%, 70.65% 74.18%, 70.11% 74.18%,
+    69.02% 81.15%, 68.48% 81.15%, 68.48% 82.79%, 67.93% 82.79%, 67.93% 84.43%, 67.39% 84.43%,
+    67.39% 86.07%, 66.85% 86.07%, 65.22% 90.98%, 63.59% 92.62%, 63.59% 93.85%, 63.04% 93.85%,
+    61.41% 97.13%, 60.33% 97.54%, 60.33% 98.36%, 59.24% 98.77%, 58.70% 100.00%, 58.15% 100.00%,
+    58.15% 99.18%, 58.70% 99.18%, 59.24% 97.13%, 60.33% 96.31%, 60.33% 95.08%, 60.87% 95.08%,
+    60.87% 93.85%, 61.41% 93.85%, 61.41% 92.62%, 61.96% 92.62%, 61.96% 91.39%, 62.50% 91.39%,
+    62.50% 89.75%, 63.04% 89.75%, 64.13% 83.20%, 64.67% 83.20%, 64.67% 80.33%, 65.22% 80.33%,
+    65.22% 75.82%, 65.76% 75.82%, 65.76% 45.08%, 65.22% 45.08%, 65.22% 44.26%, 59.78% 40.16%,
+    58.15% 40.16%, 58.70% 41.39%, 59.24% 41.39%, 59.24% 43.85%, 59.78% 43.85%, 59.24% 50.00%,
+    58.70% 50.00%, 58.70% 51.64%, 58.15% 51.64%, 58.15% 53.28%, 57.61% 53.28%, 55.98% 58.20%,
+    54.89% 59.02%, 54.89% 60.25%, 53.80% 61.07%, 53.80% 62.30%, 53.26% 62.30%, 51.63% 65.57%,
+    50.54% 64.75%, 49.46% 64.75%, 48.91% 65.57%, 47.83% 65.16%, 47.83% 64.34%, 46.74% 63.52%,
+    46.74% 62.30%, 45.65% 61.48%, 45.65% 60.25%, 44.57% 59.43%, 42.93% 54.51%, 42.39% 54.51%,
+    42.39% 52.87%, 41.85% 52.87%, 41.85% 51.23%, 41.30% 51.23%, 41.30% 48.77%, 40.76% 48.77%,
+    40.76% 41.80%, 41.85% 41.39%, 42.39% 40.16%, 40.76% 40.16%, 34.78% 45.08%, 34.78% 55.33%,
+    34.24% 55.33%, 34.78% 80.74%, 35.33% 80.74%, 35.33% 84.02%, 35.87% 84.02%, 35.87% 86.48%,
+    36.41% 86.48%, 37.50% 92.21%, 38.04% 92.21%, 38.04% 93.44%, 38.59% 93.44%, 38.59% 94.67%,
+    39.13% 94.67%, 39.13% 95.90%, 39.67% 95.90%, 39.67% 97.13%, 40.22% 97.13%, 40.22% 98.36%,
+    40.76% 98.36%, 41.30% 100.00%, 40.22% 99.59%, 38.04% 95.90%, 36.41% 94.67%, 36.41% 93.44%,
+    35.87% 93.44%, 35.87% 92.62%, 34.78% 91.80%, 34.78% 90.57%, 33.70% 89.75%, 33.70% 88.11%,
+    33.15% 88.11%, 32.07% 84.02%, 31.52% 84.02%, 31.52% 82.38%, 30.98% 82.38%, 29.89% 75.41%,
+    29.35% 75.41%, 29.35% 72.13%, 28.80% 72.13%, 28.80% 67.62%, 28.26% 67.62%, 28.26% 57.79%
+  );
+}
+.device #desktop#desktop .iw-pf-avatar {
+  background-color: #190a0b !important;
+  color: #fff0f1 !important;
+  box-shadow: 0 0 0 1px #ffacad5e, 0 3px 12px #0b0304d9 !important;
+}
+.device #desktop#desktop .app-icon > span:first-child,
+.device #desktop#desktop .iw-mini-ico,
+.device #desktop#desktop .iw-count {
+  color: #fff3f4 !important;
+}
+.device #desktop#desktop .app-icon label,
+.device #desktop#desktop .iw-pf-bio, .device #desktop#desktop .iw-pf-handle, .device #desktop#desktop .iw-pf-loc,
+.device #desktop#desktop .iw-photo-hint, .device #desktop#desktop .iw-greet, .device #desktop#desktop .iw-date {
+  color: #f4d8d9 !important;
+  text-shadow: 0 1px 4px #140506 !important;
+}
+.device #desktop#desktop .app-icon > span:first-child svg { color: inherit !important; }
+.device #desktop#desktop .ios-page-dots .is-active { background: #ffa2a3 !important; }
+.device #desktop#desktop .ios-home-indicator { background: #ffc3c4bb !important; }
+.device #desktop#desktop .iw-affinity-dot { background-color: #ff6263 !important; box-shadow: 0 0 8px #ff6263 !important; }
+#appView .ed-title-stack { color: var(--text); }
+#appView #appBody :is(.btn, .route-nav-back, .route-nav-tab),
+.device #desktop#desktop :is(.iwce-panel, .pfe-panel) {
+  border-color: #ee6a6b52 !important;
+  box-shadow: var(--sv-small-shadow);
+}
+#appView #appBody :is(input, textarea, select):focus-visible {
+  outline: 2px solid #ff8283;
+  outline-offset: 2px;
+}
+
+/* A · 清透液态玻璃 */
+.device {
+  --sv-wall:
+    radial-gradient(120% 69% at 78% 42%, #8e2019 0%, #551310 43%, transparent 77%),
+    linear-gradient(154deg, #17090c 7%, #410e12 58%, #16090c 99%);
+  --sv-cover: linear-gradient(145deg, #fff9e918, transparent 33% 68%, #ffcab21a);
+  --sv-mark: #fff6ed;
+  --sv-glass: linear-gradient(150deg, #fff7e512, #fff6e605 28%, #1305050d 64%, #ffdad117);
+  --sv-edge: #ffe4d467;
+  --sv-small-shadow: inset 0 1px 0 #fff5e8b5, inset 0 -1px 0 #ffbba857, 0 3px 6px #11050362;
+  --v14-bar: #36100e6e !important;
+  --v14-btn-bg: #48110e36 !important;
+  --v14-field-bg: #3b0e0b40 !important;
+}
+@layer sv-clear-glass {
+  .device #desktop#desktop :is(.iw-pf-card, .ios-widget--photo-square, .ios-widget--photo-circle, .ios-widget--clock, .ios-widget--messages, .ios-dock) {
+    background: var(--sv-glass) !important;
+    border: 1px solid var(--sv-edge) !important;
+    box-shadow: inset 0 1px 1px #fff7eab5, inset 0 -1px 1px #ffb49c65,
+      inset 0 0 0 2px #fff2df0d, 0 7px 16px #1406035c !important;
+  }
+  .device #desktop#desktop .iw-pf-cover {
+    border-color: #ffe9da68 !important;
+    box-shadow: inset 0 1px 1px #fff3e992, inset 0 -1px 0 #ffbba45e !important;
+  }
+  .device #desktop#desktop .iw-pf-avatar {
+    background-color: #1d080878 !important;
+  }
+  .device #desktop#desktop .app-icon > span:first-child,
+  .device #desktop#desktop .desk-edit-widget {
+    background: linear-gradient(142deg, #fff4db23, #fff6ea06 35%, #20050317 70%, #ffe2d22a) !important;
+    border: 1px solid #ffe2d577 !important;
+    border-radius: 17px !important;
+    box-shadow: var(--sv-small-shadow), inset 1px 0 0 #ffe8d649 !important;
+  }
+  .device #desktop#desktop .iw-photo-frame {
+    background-color: transparent !important;
+    box-shadow: inset 0 0 0 1px #ffede233 !important;
+  }
+  /* Explicitly clear native frost on the shell, inner surfaces and their overlays. */
+  .device #desktop#desktop :is(.ios-widget, .iw-pf-card, .iw-pf-cover, .iw-pf-body, .iw-card-media,
+               .iw-card-caption-box, .iw-photo-frame, .ios-dock, .desk-edit-widget),
+  .device #desktop#desktop .app-icon > span:first-child {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
+  }
+  .device #desktop#desktop :is(.ios-widget, .iw-pf-card, .iw-pf-body, .iw-card-media, .iw-card-caption-box,
+               .ios-dock)::before,
+  .device #desktop#desktop :is(.ios-widget, .iw-pf-card, .iw-pf-body, .iw-card-media, .iw-card-caption-box,
+               .ios-dock)::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    filter: none !important;
+    background: none !important;
+  }
+  .device #desktop#desktop :is(.ios-widget--profile, .iw-pf-body, .iw-card-media, .iw-card-caption-box) {
+    background-color: transparent !important;
+  }
+}
+.device #appView #appBody :is(.btn, .route-nav-back, .route-nav-tab),
+.device #desktop#desktop :is(.iwce-panel, .pfe-panel) {
+  background: var(--sv-glass) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+/* ============================================================
+   ★ 主题名优化 · 液态玻璃（全透明 + 局部液化）
+   ------------------------------------------------------------
+   1 · 壳体全透明：只保留细亮边、内缘高光与极淡外阴影；
+   2 · 取消光线折射与动态光带：不再使用 SVG backdrop-filter
+       url(...) 与 background-position 动画，静态轻量、切换不卡；
+   3 · 局部液化：玻璃覆盖区域的壁纸被「放大 + 柔化」的透镜效果由
+       v55 透镜层（.sv-lens）实现，对应参考图里隔着胶囊玻璃看
+       背景文字被局部液化的观感；玻璃之外的壁纸保持清晰。
+   ============================================================ */
+@layer sv-finish {
+  .device {
+    --sv-glass: linear-gradient(140deg, #ffffff14 0%, #ffffff04 42%, #ffffff0e 100%) !important;
+    --sv-cover: linear-gradient(150deg, #ffffff1a 0%, #ffffff06 38%, #ffffff10 100%) !important;
+  }
+  .device #desktop#desktop :is(.iw-pf-card, .ios-widget--photo-square, .ios-widget--photo-circle, .ios-widget--clock, .ios-widget--messages, .ios-dock, .desk-edit-widget) {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid #ffe9d9a6 !important;
+    box-shadow:
+      inset 0 1px 0 #ffffffe6,
+      inset 0 -1px 0 #ffc9b570,
+      inset 1px 0 0 #ffffff38,
+      inset -1px 0 0 #ffffff38,
+      inset 0 0 22px #ffd9c714,
+      0 10px 26px #14060366 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .device #desktop#desktop :is(.ios-widget, .ios-dock)::before,
+  .device #desktop#desktop :is(.ios-widget, .ios-dock)::after {
+    content: none !important;
+    display: none !important;
+    background: none !important;
+    box-shadow: none !important;
+    animation: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .device #desktop#desktop .ios-dock {
+    border-color: #ffe9d9b3 !important;
+    box-shadow:
+      inset 0 1px 0 #ffffffee,
+      inset 0 -1px 0 #ffc9b57a,
+      inset 0 0 20px #ffd9c714,
+      0 10px 26px #14060370 !important;
+  }
+  .device #desktop#desktop .app-icon > span:first-child {
+    background: transparent !important;
+    border: 1px solid #ffe9d98a !important;
+    border-radius: 17px !important;
+    box-shadow:
+      inset 0 1px 0 #ffffffe0,
+      inset 0 -1px 0 #ffc4ac59,
+      0 4px 12px #14060359 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .device #desktop#desktop .iw-photo-frame {
+    background-color: transparent !important;
+    box-shadow: inset 0 0 0 1px #ffede23d, inset 0 1px 0 #ffffff4d !important;
+  }
+  .device #desktop#desktop .iw-pf-avatar {
+    background-color: #ffffff1f !important;
+    color: #fff5f5 !important;
+    box-shadow: 0 0 0 1px #ffe9dd8a, inset 0 1px 0 #ffffffa6, 0 4px 14px #0b030480 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .device #desktop#desktop :is(.iw-pf-body, .iw-card-media, .iw-card-caption-box) {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+}
+
+/* ============================================================
+   ★ 可读性统合：Dock 应用名称 + 组件内文字清晰可读
+   ============================================================ */
+@layer sv-finish {
+  .device #desktop#desktop .ios-dock .app-icon {
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 2px !important;
+    min-height: 0 !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon label {
+    display: block !important;
+    font-size: 9.5px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    opacity: 1 !important;
+    color: #fff8f6 !important;
+    text-shadow: 0 1px 1px #000000f0, 0 0 6px #000000c4 !important;
+    white-space: nowrap !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon > span:first-child {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 13px !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon > span:first-child svg.app-glyph {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .device #desktop#desktop :is(.app-icon label, .iw-pf-name, .iw-pf-handle, .iw-pf-bio, .iw-pf-loc,
+      .iw-card-caption, .iw-photo-hint, .iw-photo-label, .iw-title, .iw-count,
+      .iw-line-name, .iw-line-text, .iw-date, .iw-greet, .iw-tag, .iw-brand, .iw-clock-foot, .iw-pf-cover-hint) {
+    color: #fff8f6 !important;
+    text-shadow: 0 1px 1px #000000f0, 0 0 6px #000000c4, 0 0 12px #00000080 !important;
+  }
+  .device #desktop#desktop .iw-line.iw-line-unread .iw-line-name { color: #ffd9d7 !important; }
+  .device #desktop#desktop .iw-pf-avatar { text-shadow: 0 1px 2px #000000e6, 0 0 8px #000000a6 !important; }
+  .device #desktop#desktop .iw-count {
+    background: #170a0cd9 !important;
+    border-radius: 999px !important;
+    padding: 0 5px !important;
+    min-width: 16px !important;
+    text-align: center !important;
+  }
+  .device #desktop#desktop .iw-photo-hint {
+    background: transparent !important;
+    padding: 0 !important;
+  }
+}
+`;
+  var CSS_CRIMSON = `@layer sv-finish;
+/*
+ * 蜘蛛侠世界模拟器 · 猩红发光面板
+ * 将本文件的全部内容粘贴到模拟器。
+ * 桌面第 3 屏 → 外观 → 主题与壁纸 → 自定义 CSS 主题 → 应用 CSS
+ */
+/* 全局颜色 */
+:root, :root body, :root .device {
+  --bg: #0e0809 !important;
+  --panel: #211011 !important;
+  --panel-2: #351617 !important;
+  --line: #673031 !important;
+  --text: #fff1f2 !important;
+  --muted: #d3aaab !important;
+  --accent: #f44940 !important;
+  --accent-2: #e43536 !important;
+  --pal-1: #f44940 !important;
+  --pal-2: #d74748 !important;
+  --pal-3: #361415 !important;
+  --pal-4: #211011 !important;
+  --pal-5: #0e0809 !important;
+  --pal-ink: #fff1f2 !important;
+  --pal-ink-accent: #ff8a8b !important;
+  --pal-ink-alt: #e28182 !important;
+  --pal-stroke: #ff6d6e2f !important;
+  --pal-tint: #f2393a1e !important;
+  --pal-glass: #32101183 !important;
+  --card-title-color: #fff1f2 !important;
+  --header-title-color: #fff1f2 !important;
+  --sidebar-title-color: #ffe3e4 !important;
+  --sidebar-text-color: #ebcbcc !important;
+  --dialogue-color: #f3d8d9 !important;
+  --bubble-me-bg: #521a1b !important;
+  --bubble-them-bg: #251213 !important;
+  --bubble-them-text: #fff1f2 !important;
+  --input-comment-bg: #211011 !important;
+  --input-comment-text: #fff1f2 !important;
+  --app-header-bg: #180d0edc !important;
+  --refresh-color: #ff6465 !important;
+  --v14-bar: #241112ca !important;
+  --v14-bar-line: #ff80812f !important;
+  --v14-track: #673031 !important;
+  --v14-fill-a: #aa1e1f !important;
+  --v14-fill-b: #801617 !important;
+  --v14-elev: #251213 !important;
+  --v14-paper: #1d1011 !important;
+  --v14-notch: #070507 !important;
+  --v14-field-bg: #321718 !important;
+  --v14-btn-bg: #391617 !important;
+  --v14-btn-line: #e9696a50 !important;
+  --v14-btn-ink: #fff1f2 !important;
+  --v14-ink: #fff1f2 !important;
+  --v14-muted: #d3aaab !important;
+}
+body, .device { background-color: var(--bg) !important; color: var(--text) !important; }
+/* 渐变仅用于默认壁纸，兼容站点样式规则与行内图片两种上传方式。 */
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("]) {
+  background: var(--sv-wall) !important;
+}
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("])::before,
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("])::after,
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("]) .v39-dots {
+  opacity: 0 !important;
+}
+/* 个人简介默认封面与蜘蛛标志 */
+.device #desktop#desktop .iw-pf-cover:not([style*="url("]):not(:has(img[src])) {
+  background: var(--sv-cover) !important;
+}
+.device #desktop#desktop .iw-pf-cover:not([style*="url("]):not(:has(img[src]))::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  width: auto;
+  height: 54%;
+  aspect-ratio: 184 / 244;
+  transform: translate(-50%, -50%);
+  background-color: var(--sv-mark);
+  clip-path: polygon(
+    28.26% 57.79%, 28.26% 56.97%, 27.72% 56.97%, 28.26% 43.44%, 29.89% 42.21%, 33.70% 40.98%,
+    35.87% 38.93%, 36.96% 38.93%, 38.04% 38.11%, 38.04% 37.30%, 32.61% 37.70%, 32.61% 38.11%,
+    30.98% 38.11%, 30.43% 38.93%, 29.35% 38.93%, 27.72% 40.57%, 26.63% 40.57%, 25.00% 42.21%,
+    23.91% 42.21%, 21.74% 44.26%, 20.65% 44.26%, 18.48% 46.31%, 17.39% 46.31%, 15.22% 48.36%,
+    14.13% 48.36%, 10.87% 51.23%, 9.78% 51.23%, 6.52% 53.69%, 6.52% 65.16%, 7.07% 65.16%,
+    7.61% 71.72%, 8.15% 71.72%, 8.15% 74.18%, 8.70% 74.18%, 8.70% 76.23%, 9.24% 76.23%,
+    9.24% 78.28%, 9.78% 78.28%, 11.41% 84.84%, 11.96% 84.84%, 11.96% 86.07%, 12.50% 86.07%,
+    14.13% 90.57%, 13.04% 90.16%, 11.96% 87.70%, 10.87% 87.30%, 10.87% 86.48%, 9.78% 85.66%,
+    9.78% 84.43%, 8.15% 82.79%, 8.15% 81.56%, 6.52% 79.92%, 6.52% 78.69%, 5.98% 78.69%,
+    5.98% 77.46%, 5.43% 77.46%, 5.43% 76.23%, 4.89% 76.23%, 4.89% 75.00%, 4.35% 75.00%,
+    4.35% 73.77%, 3.80% 73.77%, 3.80% 72.13%, 3.26% 72.13%, 3.26% 70.49%, 2.72% 70.49%,
+    2.72% 68.85%, 2.17% 68.85%, 2.17% 67.21%, 1.63% 67.21%, 1.09% 61.89%, 0.54% 61.89%,
+    0.00% 49.59%, 4.35% 50.00%, 4.89% 49.18%, 5.98% 49.18%, 7.07% 47.95%, 8.15% 47.95%,
+    10.87% 45.90%, 11.96% 45.90%, 13.04% 44.67%, 14.13% 44.67%, 15.76% 43.03%, 16.85% 43.03%,
+    18.48% 41.39%, 19.57% 41.39%, 28.26% 34.84%, 29.35% 34.84%, 29.35% 34.43%, 38.59% 34.43%,
+    38.59% 33.61%, 36.96% 33.61%, 36.96% 33.20%, 29.89% 32.38%, 29.89% 32.79%, 27.72% 32.79%,
+    27.72% 33.20%, 25.54% 33.20%, 25.54% 33.61%, 19.02% 34.84%, 19.02% 35.25%, 17.93% 35.25%,
+    16.85% 36.07%, 15.22% 36.07%, 15.22% 36.48%, 14.13% 36.48%, 11.96% 37.70%, 10.33% 37.70%,
+    10.33% 37.30%, 8.15% 36.89%, 7.61% 36.07%, 6.52% 36.07%, 5.43% 35.25%, 5.43% 34.43%,
+    4.35% 34.02%, 6.52% 23.36%, 7.07% 23.36%, 7.07% 21.72%, 7.61% 21.72%, 7.61% 20.49%,
+    8.15% 20.49%, 8.15% 18.85%, 8.70% 18.85%, 8.70% 17.62%, 9.24% 17.62%, 9.78% 14.75%,
+    10.87% 13.93%, 11.41% 11.48%, 11.96% 11.48%, 15.76% 4.92%, 16.85% 4.51%, 16.85% 3.69%,
+    17.93% 3.28%, 19.02% 1.23%, 20.11% 0.82%, 20.11% 2.05%, 19.57% 2.05%, 19.57% 2.87%,
+    18.48% 3.69%, 18.48% 4.92%, 17.93% 4.92%, 17.93% 6.15%, 16.85% 6.97%, 16.85% 8.20%,
+    16.30% 8.20%, 16.30% 9.43%, 15.76% 9.43%, 15.76% 10.66%, 15.22% 10.66%, 15.22% 12.30%,
+    14.67% 12.30%, 14.67% 13.52%, 14.13% 13.52%, 14.13% 15.16%, 13.59% 15.16%, 13.04% 19.26%,
+    12.50% 19.26%, 11.96% 25.41%, 11.41% 25.41%, 11.41% 32.38%, 11.96% 32.79%, 20.65% 31.56%,
+    20.65% 31.15%, 24.46% 30.74%, 24.46% 30.33%, 26.09% 30.33%, 26.09% 29.92%, 27.72% 29.92%,
+    27.72% 29.51%, 29.35% 29.51%, 29.35% 29.10%, 32.07% 29.10%, 32.07% 28.69%, 39.67% 30.74%,
+    39.67% 29.92%, 36.41% 27.87%, 30.98% 27.87%, 30.98% 28.28%, 26.09% 28.28%, 26.09% 28.69%,
+    19.57% 29.10%, 16.30% 26.64%, 16.30% 23.36%, 16.85% 23.36%, 16.85% 20.90%, 17.39% 20.90%,
+    17.39% 18.85%, 17.93% 18.85%, 19.02% 13.93%, 19.57% 13.93%, 20.65% 10.25%, 21.74% 9.43%,
+    22.28% 6.97%, 22.83% 6.97%, 26.09% 1.23%, 27.17% 0.82%, 27.17% 0.00%, 27.72% 0.00%,
+    27.72% 1.23%, 27.17% 1.23%, 27.17% 2.46%, 26.63% 2.46%, 26.63% 4.10%, 26.09% 4.10%,
+    26.09% 5.74%, 25.54% 5.74%, 25.54% 7.38%, 25.00% 7.38%, 25.00% 9.02%, 24.46% 9.02%,
+    24.46% 11.07%, 23.91% 11.07%, 23.91% 12.70%, 23.37% 12.70%, 23.37% 15.98%, 22.83% 15.98%,
+    22.83% 19.26%, 22.28% 19.26%, 22.28% 25.00%, 23.91% 25.00%, 23.91% 25.41%, 38.59% 25.00%,
+    42.39% 28.28%, 44.02% 28.28%, 46.20% 26.23%, 47.28% 26.23%, 46.20% 28.69%, 47.83% 28.69%,
+    47.83% 28.28%, 48.37% 28.69%, 52.17% 28.69%, 52.17% 28.28%, 53.80% 28.69%, 53.26% 26.23%,
+    55.98% 28.28%, 57.61% 28.28%, 61.41% 25.00%, 64.13% 25.00%, 64.13% 25.41%, 76.09% 25.41%,
+    76.09% 25.00%, 77.72% 25.00%, 78.26% 24.59%, 78.26% 16.39%, 77.72% 16.39%, 77.72% 12.70%,
+    77.17% 12.70%, 76.09% 5.33%, 75.54% 5.33%, 75.54% 3.69%, 75.00% 3.69%, 75.00% 2.05%,
+    74.46% 2.05%, 74.46% 0.82%, 75.00% 0.82%, 77.17% 4.51%, 77.72% 4.51%, 77.72% 5.33%,
+    78.26% 5.33%, 78.26% 6.56%, 78.80% 6.56%, 78.80% 7.79%, 79.89% 8.61%, 79.89% 10.25%,
+    80.43% 10.25%, 80.43% 11.48%, 80.98% 11.48%, 80.98% 13.11%, 81.52% 13.11%, 81.52% 14.34%,
+    82.07% 14.34%, 82.61% 18.03%, 83.15% 18.03%, 83.15% 20.90%, 83.70% 20.90%, 83.70% 23.77%,
+    84.24% 23.77%, 84.24% 26.64%, 82.61% 27.87%, 81.52% 27.87%, 80.43% 29.10%, 79.89% 28.69%,
+    69.02% 28.28%, 69.02% 27.87%, 63.59% 27.87%, 60.33% 29.92%, 60.33% 30.74%, 61.41% 30.74%,
+    62.50% 29.92%, 64.13% 29.92%, 64.13% 29.51%, 65.76% 29.51%, 65.76% 29.10%, 70.11% 29.10%,
+    70.11% 29.51%, 72.28% 29.51%, 72.28% 29.92%, 73.91% 29.92%, 73.91% 30.33%, 75.54% 30.33%,
+    75.54% 30.74%, 77.72% 30.74%, 77.72% 31.15%, 79.89% 31.15%, 79.89% 31.56%, 88.04% 32.79%,
+    88.59% 32.38%, 88.04% 18.85%, 87.50% 18.85%, 86.96% 14.34%, 86.41% 14.34%, 85.87% 11.07%,
+    85.33% 11.07%, 85.33% 9.84%, 84.78% 9.84%, 84.78% 8.20%, 84.24% 8.20%, 84.24% 6.97%,
+    83.70% 6.97%, 83.70% 5.74%, 83.15% 5.74%, 83.15% 4.51%, 82.61% 4.51%, 82.61% 3.28%,
+    82.07% 3.28%, 82.07% 2.05%, 81.52% 2.05%, 81.52% 1.23%, 82.07% 1.23%, 82.61% 2.46%,
+    83.70% 2.87%, 84.24% 4.51%, 85.33% 4.92%, 87.50% 9.02%, 88.04% 9.02%, 88.04% 10.25%,
+    89.67% 11.89%, 89.67% 13.11%, 90.22% 13.11%, 90.22% 14.34%, 90.76% 14.34%, 90.76% 15.57%,
+    91.30% 15.57%, 91.30% 17.21%, 91.85% 17.21%, 92.93% 21.72%, 93.48% 21.72%, 94.02% 25.82%,
+    94.57% 25.82%, 95.65% 34.02%, 93.48% 36.07%, 92.39% 36.07%, 90.22% 37.70%, 88.04% 37.70%,
+    88.04% 37.30%, 86.96% 37.30%, 86.96% 36.89%, 85.87% 36.89%, 83.70% 35.66%, 77.72% 34.43%,
+    76.63% 33.61%, 69.57% 32.79%, 69.57% 32.38%, 69.02% 32.79%, 63.04% 33.20%, 63.04% 33.61%,
+    61.41% 33.61%, 61.41% 34.43%, 71.20% 34.43%, 76.63% 38.93%, 77.72% 38.93%, 79.89% 40.98%,
+    80.98% 40.98%, 83.15% 43.03%, 84.24% 43.03%, 85.87% 44.67%, 86.96% 44.67%, 88.59% 46.31%,
+    91.30% 47.13%, 94.57% 49.59%, 95.65% 49.59%, 95.65% 50.00%, 100.00% 49.59%, 99.46% 59.84%,
+    98.91% 59.84%, 98.91% 62.70%, 98.37% 62.70%, 98.37% 65.16%, 97.83% 65.16%, 97.83% 67.62%,
+    97.28% 67.62%, 96.20% 72.54%, 95.65% 72.54%, 93.48% 78.69%, 92.39% 79.51%, 92.39% 80.74%,
+    91.30% 81.56%, 91.30% 82.79%, 90.76% 82.79%, 88.04% 87.70%, 86.96% 88.11%, 86.41% 89.75%,
+    85.33% 90.57%, 84.78% 90.16%, 85.33% 90.16%, 85.33% 88.93%, 86.41% 88.11%, 86.41% 86.89%,
+    86.96% 86.89%, 86.96% 85.66%, 87.50% 85.66%, 87.50% 84.43%, 88.04% 84.43%, 88.04% 82.79%,
+    88.59% 82.79%, 88.59% 81.56%, 89.13% 81.56%, 89.13% 79.92%, 89.67% 79.92%, 89.67% 78.28%,
+    90.22% 78.28%, 90.22% 76.64%, 90.76% 76.64%, 90.76% 75.00%, 91.30% 75.00%, 91.85% 70.08%,
+    92.39% 70.08%, 92.93% 63.93%, 93.48% 63.93%, 93.48% 53.69%, 90.76% 51.64%, 89.67% 51.64%,
+    86.96% 49.18%, 85.87% 49.18%, 83.70% 47.13%, 82.61% 47.13%, 80.43% 45.08%, 79.35% 45.08%,
+    77.17% 43.03%, 76.09% 43.03%, 74.46% 41.39%, 73.37% 41.39%, 71.20% 39.34%, 70.11% 39.34%,
+    69.02% 38.11%, 64.67% 37.70%, 64.67% 37.30%, 62.50% 37.30%, 62.50% 38.11%, 64.13% 39.34%,
+    65.22% 39.34%, 66.85% 40.98%, 67.93% 40.98%, 68.48% 41.80%, 69.57% 41.80%, 70.11% 42.62%,
+    71.20% 42.62%, 72.28% 43.44%, 71.74% 65.57%, 71.20% 65.57%, 70.65% 74.18%, 70.11% 74.18%,
+    69.02% 81.15%, 68.48% 81.15%, 68.48% 82.79%, 67.93% 82.79%, 67.93% 84.43%, 67.39% 84.43%,
+    67.39% 86.07%, 66.85% 86.07%, 65.22% 90.98%, 63.59% 92.62%, 63.59% 93.85%, 63.04% 93.85%,
+    61.41% 97.13%, 60.33% 97.54%, 60.33% 98.36%, 59.24% 98.77%, 58.70% 100.00%, 58.15% 100.00%,
+    58.15% 99.18%, 58.70% 99.18%, 59.24% 97.13%, 60.33% 96.31%, 60.33% 95.08%, 60.87% 95.08%,
+    60.87% 93.85%, 61.41% 93.85%, 61.41% 92.62%, 61.96% 92.62%, 61.96% 91.39%, 62.50% 91.39%,
+    62.50% 89.75%, 63.04% 89.75%, 64.13% 83.20%, 64.67% 83.20%, 64.67% 80.33%, 65.22% 80.33%,
+    65.22% 75.82%, 65.76% 75.82%, 65.76% 45.08%, 65.22% 45.08%, 65.22% 44.26%, 59.78% 40.16%,
+    58.15% 40.16%, 58.70% 41.39%, 59.24% 41.39%, 59.24% 43.85%, 59.78% 43.85%, 59.24% 50.00%,
+    58.70% 50.00%, 58.70% 51.64%, 58.15% 51.64%, 58.15% 53.28%, 57.61% 53.28%, 55.98% 58.20%,
+    54.89% 59.02%, 54.89% 60.25%, 53.80% 61.07%, 53.80% 62.30%, 53.26% 62.30%, 51.63% 65.57%,
+    50.54% 64.75%, 49.46% 64.75%, 48.91% 65.57%, 47.83% 65.16%, 47.83% 64.34%, 46.74% 63.52%,
+    46.74% 62.30%, 45.65% 61.48%, 45.65% 60.25%, 44.57% 59.43%, 42.93% 54.51%, 42.39% 54.51%,
+    42.39% 52.87%, 41.85% 52.87%, 41.85% 51.23%, 41.30% 51.23%, 41.30% 48.77%, 40.76% 48.77%,
+    40.76% 41.80%, 41.85% 41.39%, 42.39% 40.16%, 40.76% 40.16%, 34.78% 45.08%, 34.78% 55.33%,
+    34.24% 55.33%, 34.78% 80.74%, 35.33% 80.74%, 35.33% 84.02%, 35.87% 84.02%, 35.87% 86.48%,
+    36.41% 86.48%, 37.50% 92.21%, 38.04% 92.21%, 38.04% 93.44%, 38.59% 93.44%, 38.59% 94.67%,
+    39.13% 94.67%, 39.13% 95.90%, 39.67% 95.90%, 39.67% 97.13%, 40.22% 97.13%, 40.22% 98.36%,
+    40.76% 98.36%, 41.30% 100.00%, 40.22% 99.59%, 38.04% 95.90%, 36.41% 94.67%, 36.41% 93.44%,
+    35.87% 93.44%, 35.87% 92.62%, 34.78% 91.80%, 34.78% 90.57%, 33.70% 89.75%, 33.70% 88.11%,
+    33.15% 88.11%, 32.07% 84.02%, 31.52% 84.02%, 31.52% 82.38%, 30.98% 82.38%, 29.89% 75.41%,
+    29.35% 75.41%, 29.35% 72.13%, 28.80% 72.13%, 28.80% 67.62%, 28.26% 67.62%, 28.26% 57.79%
+  );
+}
+.device #desktop#desktop .iw-pf-avatar {
+  background-color: #190a0b !important;
+  color: #fff0f1 !important;
+  box-shadow: 0 0 0 1px #ffacad5e, 0 3px 12px #0b0304d9 !important;
+}
+.device #desktop#desktop .app-icon > span:first-child,
+.device #desktop#desktop .iw-mini-ico,
+.device #desktop#desktop .iw-count {
+  color: #fff3f4 !important;
+}
+.device #desktop#desktop .app-icon label,
+.device #desktop#desktop .iw-pf-bio, .device #desktop#desktop .iw-pf-handle, .device #desktop#desktop .iw-pf-loc,
+.device #desktop#desktop .iw-photo-hint, .device #desktop#desktop .iw-greet, .device #desktop#desktop .iw-date {
+  color: #f4d8d9 !important;
+  text-shadow: 0 1px 4px #140506 !important;
+}
+.device #desktop#desktop .app-icon > span:first-child svg { color: inherit !important; }
+.device #desktop#desktop .ios-page-dots .is-active { background: #ffa2a3 !important; }
+.device #desktop#desktop .ios-home-indicator { background: #ffc3c4bb !important; }
+.device #desktop#desktop .iw-affinity-dot { background-color: #ff6263 !important; box-shadow: 0 0 8px #ff6263 !important; }
+#appView .ed-title-stack { color: var(--text); }
+#appView #appBody :is(.btn, .route-nav-back, .route-nav-tab),
+.device #desktop#desktop :is(.iwce-panel, .pfe-panel) {
+  border-color: #ee6a6b52 !important;
+  box-shadow: var(--sv-small-shadow);
+}
+#appView #appBody :is(input, textarea, select):focus-visible {
+  outline: 2px solid #ff8283;
+  outline-offset: 2px;
+}
+
+/* B · 猩红发光面板 */
+.device {
+  --sv-wall:
+    radial-gradient(94% 45% at 50% 71%, #330d12 0%, transparent 86%),
+    linear-gradient(160deg, #11080b 0%, #0a0709 58%, #11080a 100%);
+  --sv-cover:
+    repeating-linear-gradient(90deg, #ff696a2d 0 1px, transparent 1px 7px) bottom 9px center / calc(100% - 32px) 11px no-repeat,
+    radial-gradient(ellipse at 50% 53%, #100607 5%, #2b0809 39%, #a22526 82%, #ff6061);
+  --sv-mark: #fff3eb;
+  --sv-emissive:
+    radial-gradient(ellipse at 50% 44%, #100811 24%, #240b0c 62%, #7b191a 100%);
+  --sv-small-shadow: inset 0 0 7px #eb38394a, 0 0 11px #ed232431;
+}
+.device #desktop#desktop :is(.iw-pf-card, .ios-widget--photo-square, .ios-widget--photo-circle, .ios-widget--clock, .ios-widget--messages, .ios-dock) {
+  background: var(--sv-emissive) !important;
+  border: 1px solid #ef5b5c7c !important;
+  box-shadow: inset 0 0 16px #f53d3e53, inset 0 1px 1px #ffa3a460, 0 0 19px #ec282932, 0 8px 21px #050209a8 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.device #desktop#desktop .iw-pf-cover {
+  border-color: #f6595a9c !important;
+  box-shadow: inset 0 0 17px #ff555671, inset 0 1px 1px #ffc2c375 !important;
+}
+.device #desktop#desktop .app-icon > span:first-child,
+.device #desktop#desktop .desk-edit-widget {
+  background: radial-gradient(ellipse at 50% 49%, #110809 31%, #4e1011 70%, #e34243 100%) !important;
+  border: 1px solid #f46b6c97 !important;
+  border-radius: 13px !important;
+  box-shadow: inset 0 0 8px #ff404159, 0 0 10px #e626272a !important;
+}
+.device #desktop#desktop .ios-dock {
+  background: linear-gradient(135deg, #2b0c0d, #110811 44%, #260b0c) !important;
+}
+.device #desktop#desktop .iw-photo-frame {
+  background-color: #08060a74 !important;
+  box-shadow: inset 0 0 0 1px #e458593d !important;
+}
+.device #desktop#desktop .iw-time {
+  font-family: var(--font-mono) !important;
+  letter-spacing: .035em !important;
+  color: #ffe5e6 !important;
+  text-shadow: 0 0 13px #ff4f50bc !important;
+}
+@supports (-webkit-background-clip: text) or (background-clip: text) {
+  .device #desktop#desktop .iw-time {
+    background: radial-gradient(circle, #fff2f3 0 1.1px, #f1696a40 1.4px, transparent 1.7px) 0 0 / 4.5px 4.5px;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    text-shadow: none !important;
+  }
+}
+#appView #appBody :is(.btn, .route-nav-back, .route-nav-tab) {
+  background-image: radial-gradient(ellipse at center, #210d0e, #391314 80%, #6d2425) !important;
+}
+/* ============================================================
+   ★ 主题名优化 · 黑红磨砂（磨砂颗粒 + 猩红发光面板）
+   ============================================================ */
+@layer sv-finish {
+  .device #desktop#desktop :is(.ios-widget, .ios-dock)::before {
+    content: "" !important;
+    display: block !important;
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 2 !important;
+    border-radius: inherit !important;
+    pointer-events: none !important;
+    opacity: .36 !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") !important;
+    background-size: 160px 160px !important;
+    background-repeat: repeat !important;
+    mix-blend-mode: overlay !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    animation: none !important;
+  }
+  .device #desktop#desktop .iw-pf-cover {
+    box-shadow: inset 0 0 20px #ff55566b, inset 0 1px 1px #ffc2c375 !important;
+  }
+}
+
+/* ============================================================
+   ★ 可读性统合：Dock 应用名称 + 组件内文字清晰可读
+   ============================================================ */
+@layer sv-finish {
+  .device #desktop#desktop .ios-dock .app-icon {
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 2px !important;
+    min-height: 0 !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon label {
+    display: block !important;
+    font-size: 9.5px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    opacity: 1 !important;
+    color: #fff8f6 !important;
+    text-shadow: 0 1px 1px #000000f0, 0 0 6px #000000c4 !important;
+    white-space: nowrap !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon > span:first-child {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 13px !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon > span:first-child svg.app-glyph {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .device #desktop#desktop :is(.app-icon label, .iw-pf-name, .iw-pf-handle, .iw-pf-bio, .iw-pf-loc,
+      .iw-card-caption, .iw-photo-hint, .iw-photo-label, .iw-title, .iw-count,
+      .iw-line-name, .iw-line-text, .iw-date, .iw-greet, .iw-tag, .iw-brand, .iw-clock-foot, .iw-pf-cover-hint) {
+    color: #fff8f6 !important;
+    text-shadow: 0 1px 1px #000000f0, 0 0 6px #000000c4, 0 0 12px #00000080 !important;
+  }
+  .device #desktop#desktop .iw-line.iw-line-unread .iw-line-name { color: #ffd9d7 !important; }
+  .device #desktop#desktop .iw-pf-avatar { text-shadow: 0 1px 2px #000000e6, 0 0 8px #000000a6 !important; }
+  .device #desktop#desktop .iw-count {
+    background: #170a0cd9 !important;
+    border-radius: 999px !important;
+    padding: 0 5px !important;
+    min-width: 16px !important;
+    text-align: center !important;
+  }
+  .device #desktop#desktop .iw-photo-hint {
+    background: transparent !important;
+    padding: 0 !important;
+  }
+}
+`;
+  var CSS_TRANSLUCENT = `@layer sv-finish;
+/*
+ * 蜘蛛侠世界模拟器 · 清透猩红
+ * 将本文件的全部内容粘贴到模拟器。
+ * 桌面第 3 屏 → 外观 → 主题与壁纸 → 自定义 CSS 主题 → 应用 CSS
+ */
+/* 全局颜色 */
+:root, :root body, :root .device {
+  --bg: #0e0809 !important;
+  --panel: #211011 !important;
+  --panel-2: #351617 !important;
+  --line: #673031 !important;
+  --text: #fff1f2 !important;
+  --muted: #d3aaab !important;
+  --accent: #f44940 !important;
+  --accent-2: #e43536 !important;
+  --pal-1: #f44940 !important;
+  --pal-2: #d74748 !important;
+  --pal-3: #361415 !important;
+  --pal-4: #211011 !important;
+  --pal-5: #0e0809 !important;
+  --pal-ink: #fff1f2 !important;
+  --pal-ink-accent: #ff8a8b !important;
+  --pal-ink-alt: #e28182 !important;
+  --pal-stroke: #ff6d6e2f !important;
+  --pal-tint: #f2393a1e !important;
+  --pal-glass: #32101183 !important;
+  --card-title-color: #fff1f2 !important;
+  --header-title-color: #fff1f2 !important;
+  --sidebar-title-color: #ffe3e4 !important;
+  --sidebar-text-color: #ebcbcc !important;
+  --dialogue-color: #f3d8d9 !important;
+  --bubble-me-bg: #521a1b !important;
+  --bubble-them-bg: #251213 !important;
+  --bubble-them-text: #fff1f2 !important;
+  --input-comment-bg: #211011 !important;
+  --input-comment-text: #fff1f2 !important;
+  --app-header-bg: #180d0edc !important;
+  --refresh-color: #ff6465 !important;
+  --v14-bar: #241112ca !important;
+  --v14-bar-line: #ff80812f !important;
+  --v14-track: #673031 !important;
+  --v14-fill-a: #aa1e1f !important;
+  --v14-fill-b: #801617 !important;
+  --v14-elev: #251213 !important;
+  --v14-paper: #1d1011 !important;
+  --v14-notch: #070507 !important;
+  --v14-field-bg: #321718 !important;
+  --v14-btn-bg: #391617 !important;
+  --v14-btn-line: #e9696a50 !important;
+  --v14-btn-ink: #fff1f2 !important;
+  --v14-ink: #fff1f2 !important;
+  --v14-muted: #d3aaab !important;
+}
+body, .device { background-color: var(--bg) !important; color: var(--text) !important; }
+/* 渐变仅用于默认壁纸，兼容站点样式规则与行内图片两种上传方式。 */
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("]) {
+  background: var(--sv-wall) !important;
+}
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("])::before,
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("])::after,
+.device #desktop#desktop:not(.v52-custom-wall) .wallpaper:not([style*="url("]) .v39-dots {
+  opacity: 0 !important;
+}
+/* 个人简介默认封面与蜘蛛标志 */
+.device #desktop#desktop .iw-pf-cover:not([style*="url("]):not(:has(img[src])) {
+  background: var(--sv-cover) !important;
+}
+.device #desktop#desktop .iw-pf-cover:not([style*="url("]):not(:has(img[src]))::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  width: auto;
+  height: 54%;
+  aspect-ratio: 184 / 244;
+  transform: translate(-50%, -50%);
+  background-color: var(--sv-mark);
+  clip-path: polygon(
+    28.26% 57.79%, 28.26% 56.97%, 27.72% 56.97%, 28.26% 43.44%, 29.89% 42.21%, 33.70% 40.98%,
+    35.87% 38.93%, 36.96% 38.93%, 38.04% 38.11%, 38.04% 37.30%, 32.61% 37.70%, 32.61% 38.11%,
+    30.98% 38.11%, 30.43% 38.93%, 29.35% 38.93%, 27.72% 40.57%, 26.63% 40.57%, 25.00% 42.21%,
+    23.91% 42.21%, 21.74% 44.26%, 20.65% 44.26%, 18.48% 46.31%, 17.39% 46.31%, 15.22% 48.36%,
+    14.13% 48.36%, 10.87% 51.23%, 9.78% 51.23%, 6.52% 53.69%, 6.52% 65.16%, 7.07% 65.16%,
+    7.61% 71.72%, 8.15% 71.72%, 8.15% 74.18%, 8.70% 74.18%, 8.70% 76.23%, 9.24% 76.23%,
+    9.24% 78.28%, 9.78% 78.28%, 11.41% 84.84%, 11.96% 84.84%, 11.96% 86.07%, 12.50% 86.07%,
+    14.13% 90.57%, 13.04% 90.16%, 11.96% 87.70%, 10.87% 87.30%, 10.87% 86.48%, 9.78% 85.66%,
+    9.78% 84.43%, 8.15% 82.79%, 8.15% 81.56%, 6.52% 79.92%, 6.52% 78.69%, 5.98% 78.69%,
+    5.98% 77.46%, 5.43% 77.46%, 5.43% 76.23%, 4.89% 76.23%, 4.89% 75.00%, 4.35% 75.00%,
+    4.35% 73.77%, 3.80% 73.77%, 3.80% 72.13%, 3.26% 72.13%, 3.26% 70.49%, 2.72% 70.49%,
+    2.72% 68.85%, 2.17% 68.85%, 2.17% 67.21%, 1.63% 67.21%, 1.09% 61.89%, 0.54% 61.89%,
+    0.00% 49.59%, 4.35% 50.00%, 4.89% 49.18%, 5.98% 49.18%, 7.07% 47.95%, 8.15% 47.95%,
+    10.87% 45.90%, 11.96% 45.90%, 13.04% 44.67%, 14.13% 44.67%, 15.76% 43.03%, 16.85% 43.03%,
+    18.48% 41.39%, 19.57% 41.39%, 28.26% 34.84%, 29.35% 34.84%, 29.35% 34.43%, 38.59% 34.43%,
+    38.59% 33.61%, 36.96% 33.61%, 36.96% 33.20%, 29.89% 32.38%, 29.89% 32.79%, 27.72% 32.79%,
+    27.72% 33.20%, 25.54% 33.20%, 25.54% 33.61%, 19.02% 34.84%, 19.02% 35.25%, 17.93% 35.25%,
+    16.85% 36.07%, 15.22% 36.07%, 15.22% 36.48%, 14.13% 36.48%, 11.96% 37.70%, 10.33% 37.70%,
+    10.33% 37.30%, 8.15% 36.89%, 7.61% 36.07%, 6.52% 36.07%, 5.43% 35.25%, 5.43% 34.43%,
+    4.35% 34.02%, 6.52% 23.36%, 7.07% 23.36%, 7.07% 21.72%, 7.61% 21.72%, 7.61% 20.49%,
+    8.15% 20.49%, 8.15% 18.85%, 8.70% 18.85%, 8.70% 17.62%, 9.24% 17.62%, 9.78% 14.75%,
+    10.87% 13.93%, 11.41% 11.48%, 11.96% 11.48%, 15.76% 4.92%, 16.85% 4.51%, 16.85% 3.69%,
+    17.93% 3.28%, 19.02% 1.23%, 20.11% 0.82%, 20.11% 2.05%, 19.57% 2.05%, 19.57% 2.87%,
+    18.48% 3.69%, 18.48% 4.92%, 17.93% 4.92%, 17.93% 6.15%, 16.85% 6.97%, 16.85% 8.20%,
+    16.30% 8.20%, 16.30% 9.43%, 15.76% 9.43%, 15.76% 10.66%, 15.22% 10.66%, 15.22% 12.30%,
+    14.67% 12.30%, 14.67% 13.52%, 14.13% 13.52%, 14.13% 15.16%, 13.59% 15.16%, 13.04% 19.26%,
+    12.50% 19.26%, 11.96% 25.41%, 11.41% 25.41%, 11.41% 32.38%, 11.96% 32.79%, 20.65% 31.56%,
+    20.65% 31.15%, 24.46% 30.74%, 24.46% 30.33%, 26.09% 30.33%, 26.09% 29.92%, 27.72% 29.92%,
+    27.72% 29.51%, 29.35% 29.51%, 29.35% 29.10%, 32.07% 29.10%, 32.07% 28.69%, 39.67% 30.74%,
+    39.67% 29.92%, 36.41% 27.87%, 30.98% 27.87%, 30.98% 28.28%, 26.09% 28.28%, 26.09% 28.69%,
+    19.57% 29.10%, 16.30% 26.64%, 16.30% 23.36%, 16.85% 23.36%, 16.85% 20.90%, 17.39% 20.90%,
+    17.39% 18.85%, 17.93% 18.85%, 19.02% 13.93%, 19.57% 13.93%, 20.65% 10.25%, 21.74% 9.43%,
+    22.28% 6.97%, 22.83% 6.97%, 26.09% 1.23%, 27.17% 0.82%, 27.17% 0.00%, 27.72% 0.00%,
+    27.72% 1.23%, 27.17% 1.23%, 27.17% 2.46%, 26.63% 2.46%, 26.63% 4.10%, 26.09% 4.10%,
+    26.09% 5.74%, 25.54% 5.74%, 25.54% 7.38%, 25.00% 7.38%, 25.00% 9.02%, 24.46% 9.02%,
+    24.46% 11.07%, 23.91% 11.07%, 23.91% 12.70%, 23.37% 12.70%, 23.37% 15.98%, 22.83% 15.98%,
+    22.83% 19.26%, 22.28% 19.26%, 22.28% 25.00%, 23.91% 25.00%, 23.91% 25.41%, 38.59% 25.00%,
+    42.39% 28.28%, 44.02% 28.28%, 46.20% 26.23%, 47.28% 26.23%, 46.20% 28.69%, 47.83% 28.69%,
+    47.83% 28.28%, 48.37% 28.69%, 52.17% 28.69%, 52.17% 28.28%, 53.80% 28.69%, 53.26% 26.23%,
+    55.98% 28.28%, 57.61% 28.28%, 61.41% 25.00%, 64.13% 25.00%, 64.13% 25.41%, 76.09% 25.41%,
+    76.09% 25.00%, 77.72% 25.00%, 78.26% 24.59%, 78.26% 16.39%, 77.72% 16.39%, 77.72% 12.70%,
+    77.17% 12.70%, 76.09% 5.33%, 75.54% 5.33%, 75.54% 3.69%, 75.00% 3.69%, 75.00% 2.05%,
+    74.46% 2.05%, 74.46% 0.82%, 75.00% 0.82%, 77.17% 4.51%, 77.72% 4.51%, 77.72% 5.33%,
+    78.26% 5.33%, 78.26% 6.56%, 78.80% 6.56%, 78.80% 7.79%, 79.89% 8.61%, 79.89% 10.25%,
+    80.43% 10.25%, 80.43% 11.48%, 80.98% 11.48%, 80.98% 13.11%, 81.52% 13.11%, 81.52% 14.34%,
+    82.07% 14.34%, 82.61% 18.03%, 83.15% 18.03%, 83.15% 20.90%, 83.70% 20.90%, 83.70% 23.77%,
+    84.24% 23.77%, 84.24% 26.64%, 82.61% 27.87%, 81.52% 27.87%, 80.43% 29.10%, 79.89% 28.69%,
+    69.02% 28.28%, 69.02% 27.87%, 63.59% 27.87%, 60.33% 29.92%, 60.33% 30.74%, 61.41% 30.74%,
+    62.50% 29.92%, 64.13% 29.92%, 64.13% 29.51%, 65.76% 29.51%, 65.76% 29.10%, 70.11% 29.10%,
+    70.11% 29.51%, 72.28% 29.51%, 72.28% 29.92%, 73.91% 29.92%, 73.91% 30.33%, 75.54% 30.33%,
+    75.54% 30.74%, 77.72% 30.74%, 77.72% 31.15%, 79.89% 31.15%, 79.89% 31.56%, 88.04% 32.79%,
+    88.59% 32.38%, 88.04% 18.85%, 87.50% 18.85%, 86.96% 14.34%, 86.41% 14.34%, 85.87% 11.07%,
+    85.33% 11.07%, 85.33% 9.84%, 84.78% 9.84%, 84.78% 8.20%, 84.24% 8.20%, 84.24% 6.97%,
+    83.70% 6.97%, 83.70% 5.74%, 83.15% 5.74%, 83.15% 4.51%, 82.61% 4.51%, 82.61% 3.28%,
+    82.07% 3.28%, 82.07% 2.05%, 81.52% 2.05%, 81.52% 1.23%, 82.07% 1.23%, 82.61% 2.46%,
+    83.70% 2.87%, 84.24% 4.51%, 85.33% 4.92%, 87.50% 9.02%, 88.04% 9.02%, 88.04% 10.25%,
+    89.67% 11.89%, 89.67% 13.11%, 90.22% 13.11%, 90.22% 14.34%, 90.76% 14.34%, 90.76% 15.57%,
+    91.30% 15.57%, 91.30% 17.21%, 91.85% 17.21%, 92.93% 21.72%, 93.48% 21.72%, 94.02% 25.82%,
+    94.57% 25.82%, 95.65% 34.02%, 93.48% 36.07%, 92.39% 36.07%, 90.22% 37.70%, 88.04% 37.70%,
+    88.04% 37.30%, 86.96% 37.30%, 86.96% 36.89%, 85.87% 36.89%, 83.70% 35.66%, 77.72% 34.43%,
+    76.63% 33.61%, 69.57% 32.79%, 69.57% 32.38%, 69.02% 32.79%, 63.04% 33.20%, 63.04% 33.61%,
+    61.41% 33.61%, 61.41% 34.43%, 71.20% 34.43%, 76.63% 38.93%, 77.72% 38.93%, 79.89% 40.98%,
+    80.98% 40.98%, 83.15% 43.03%, 84.24% 43.03%, 85.87% 44.67%, 86.96% 44.67%, 88.59% 46.31%,
+    91.30% 47.13%, 94.57% 49.59%, 95.65% 49.59%, 95.65% 50.00%, 100.00% 49.59%, 99.46% 59.84%,
+    98.91% 59.84%, 98.91% 62.70%, 98.37% 62.70%, 98.37% 65.16%, 97.83% 65.16%, 97.83% 67.62%,
+    97.28% 67.62%, 96.20% 72.54%, 95.65% 72.54%, 93.48% 78.69%, 92.39% 79.51%, 92.39% 80.74%,
+    91.30% 81.56%, 91.30% 82.79%, 90.76% 82.79%, 88.04% 87.70%, 86.96% 88.11%, 86.41% 89.75%,
+    85.33% 90.57%, 84.78% 90.16%, 85.33% 90.16%, 85.33% 88.93%, 86.41% 88.11%, 86.41% 86.89%,
+    86.96% 86.89%, 86.96% 85.66%, 87.50% 85.66%, 87.50% 84.43%, 88.04% 84.43%, 88.04% 82.79%,
+    88.59% 82.79%, 88.59% 81.56%, 89.13% 81.56%, 89.13% 79.92%, 89.67% 79.92%, 89.67% 78.28%,
+    90.22% 78.28%, 90.22% 76.64%, 90.76% 76.64%, 90.76% 75.00%, 91.30% 75.00%, 91.85% 70.08%,
+    92.39% 70.08%, 92.93% 63.93%, 93.48% 63.93%, 93.48% 53.69%, 90.76% 51.64%, 89.67% 51.64%,
+    86.96% 49.18%, 85.87% 49.18%, 83.70% 47.13%, 82.61% 47.13%, 80.43% 45.08%, 79.35% 45.08%,
+    77.17% 43.03%, 76.09% 43.03%, 74.46% 41.39%, 73.37% 41.39%, 71.20% 39.34%, 70.11% 39.34%,
+    69.02% 38.11%, 64.67% 37.70%, 64.67% 37.30%, 62.50% 37.30%, 62.50% 38.11%, 64.13% 39.34%,
+    65.22% 39.34%, 66.85% 40.98%, 67.93% 40.98%, 68.48% 41.80%, 69.57% 41.80%, 70.11% 42.62%,
+    71.20% 42.62%, 72.28% 43.44%, 71.74% 65.57%, 71.20% 65.57%, 70.65% 74.18%, 70.11% 74.18%,
+    69.02% 81.15%, 68.48% 81.15%, 68.48% 82.79%, 67.93% 82.79%, 67.93% 84.43%, 67.39% 84.43%,
+    67.39% 86.07%, 66.85% 86.07%, 65.22% 90.98%, 63.59% 92.62%, 63.59% 93.85%, 63.04% 93.85%,
+    61.41% 97.13%, 60.33% 97.54%, 60.33% 98.36%, 59.24% 98.77%, 58.70% 100.00%, 58.15% 100.00%,
+    58.15% 99.18%, 58.70% 99.18%, 59.24% 97.13%, 60.33% 96.31%, 60.33% 95.08%, 60.87% 95.08%,
+    60.87% 93.85%, 61.41% 93.85%, 61.41% 92.62%, 61.96% 92.62%, 61.96% 91.39%, 62.50% 91.39%,
+    62.50% 89.75%, 63.04% 89.75%, 64.13% 83.20%, 64.67% 83.20%, 64.67% 80.33%, 65.22% 80.33%,
+    65.22% 75.82%, 65.76% 75.82%, 65.76% 45.08%, 65.22% 45.08%, 65.22% 44.26%, 59.78% 40.16%,
+    58.15% 40.16%, 58.70% 41.39%, 59.24% 41.39%, 59.24% 43.85%, 59.78% 43.85%, 59.24% 50.00%,
+    58.70% 50.00%, 58.70% 51.64%, 58.15% 51.64%, 58.15% 53.28%, 57.61% 53.28%, 55.98% 58.20%,
+    54.89% 59.02%, 54.89% 60.25%, 53.80% 61.07%, 53.80% 62.30%, 53.26% 62.30%, 51.63% 65.57%,
+    50.54% 64.75%, 49.46% 64.75%, 48.91% 65.57%, 47.83% 65.16%, 47.83% 64.34%, 46.74% 63.52%,
+    46.74% 62.30%, 45.65% 61.48%, 45.65% 60.25%, 44.57% 59.43%, 42.93% 54.51%, 42.39% 54.51%,
+    42.39% 52.87%, 41.85% 52.87%, 41.85% 51.23%, 41.30% 51.23%, 41.30% 48.77%, 40.76% 48.77%,
+    40.76% 41.80%, 41.85% 41.39%, 42.39% 40.16%, 40.76% 40.16%, 34.78% 45.08%, 34.78% 55.33%,
+    34.24% 55.33%, 34.78% 80.74%, 35.33% 80.74%, 35.33% 84.02%, 35.87% 84.02%, 35.87% 86.48%,
+    36.41% 86.48%, 37.50% 92.21%, 38.04% 92.21%, 38.04% 93.44%, 38.59% 93.44%, 38.59% 94.67%,
+    39.13% 94.67%, 39.13% 95.90%, 39.67% 95.90%, 39.67% 97.13%, 40.22% 97.13%, 40.22% 98.36%,
+    40.76% 98.36%, 41.30% 100.00%, 40.22% 99.59%, 38.04% 95.90%, 36.41% 94.67%, 36.41% 93.44%,
+    35.87% 93.44%, 35.87% 92.62%, 34.78% 91.80%, 34.78% 90.57%, 33.70% 89.75%, 33.70% 88.11%,
+    33.15% 88.11%, 32.07% 84.02%, 31.52% 84.02%, 31.52% 82.38%, 30.98% 82.38%, 29.89% 75.41%,
+    29.35% 75.41%, 29.35% 72.13%, 28.80% 72.13%, 28.80% 67.62%, 28.26% 67.62%, 28.26% 57.79%
+  );
+}
+.device #desktop#desktop .iw-pf-avatar {
+  background-color: #190a0b !important;
+  color: #fff0f1 !important;
+  box-shadow: 0 0 0 1px #ffacad5e, 0 3px 12px #0b0304d9 !important;
+}
+.device #desktop#desktop .app-icon > span:first-child,
+.device #desktop#desktop .iw-mini-ico,
+.device #desktop#desktop .iw-count {
+  color: #fff3f4 !important;
+}
+.device #desktop#desktop .app-icon label,
+.device #desktop#desktop .iw-pf-bio, .device #desktop#desktop .iw-pf-handle, .device #desktop#desktop .iw-pf-loc,
+.device #desktop#desktop .iw-photo-hint, .device #desktop#desktop .iw-greet, .device #desktop#desktop .iw-date {
+  color: #f4d8d9 !important;
+  text-shadow: 0 1px 4px #140506 !important;
+}
+.device #desktop#desktop .app-icon > span:first-child svg { color: inherit !important; }
+.device #desktop#desktop .ios-page-dots .is-active { background: #ffa2a3 !important; }
+.device #desktop#desktop .ios-home-indicator { background: #ffc3c4bb !important; }
+.device #desktop#desktop .iw-affinity-dot { background-color: #ff6263 !important; box-shadow: 0 0 8px #ff6263 !important; }
+#appView .ed-title-stack { color: var(--text); }
+#appView #appBody :is(.btn, .route-nav-back, .route-nav-tab),
+.device #desktop#desktop :is(.iwce-panel, .pfe-panel) {
+  border-color: #ee6a6b52 !important;
+  box-shadow: var(--sv-small-shadow);
+}
+#appView #appBody :is(input, textarea, select):focus-visible {
+  outline: 2px solid #ff8283;
+  outline-offset: 2px;
+}
+
+/* B · 清透猩红 */
+.device.device {
+  --sv-wall:
+    radial-gradient(94% 45% at 50% 71%, #330d12 0%, transparent 86%),
+    linear-gradient(160deg, #11080b 0%, #0a0709 58%, #11080a 100%);
+  --sv-mark: #fff3eb;
+  --sv-glass:
+    radial-gradient(50% 116% at 77% 66%, #bd27185d 0%, #8f1e1447 34%, transparent 77%) padding-box,
+    linear-gradient(145deg, #a9aaaf31, #65656c21 27%, #15151960 78%, #77747b24) padding-box;
+  --sv-cover:
+    radial-gradient(68% 152% at 70% 65%, #d72a19bd 0%, #a71f1594 31%, #65110d60 52%, transparent 81%) padding-box,
+    linear-gradient(157deg, #a2a0a72d, #55535c1c 27%, #18161948 76%, #7c727825) padding-box;
+  --sv-edge: #f2f1ee52;
+  --sv-rim: inset 0 1px 0 #fffef7a3, inset 1px 0 0 #f0efed2b,
+    inset 0 -1px 1px #faf8f457, 0 5px 14px #00000051;
+  --sv-small-shadow: inset 0 1px 0 #fffef28f, inset 0 -1px 0 #f7f6ee47, 0 3px 9px #0000004d;
+  --v14-bar: #1c1c22bc !important;
+  --v14-field-bg: #28282f85 !important;
+  --v14-btn-bg: #34343b6b !important;
+}
+.device #desktop#desktop :is(.iw-pf-card, .ios-widget--photo-square, .ios-widget--photo-circle, .ios-widget--clock, .ios-widget--messages, .ios-dock, .desk-edit-widget) {
+  background: var(--sv-glass) !important;
+  border: 1px solid var(--sv-edge) !important;
+  box-shadow: var(--sv-rim) !important;
+  -webkit-backdrop-filter: brightness(1.04) !important;
+  backdrop-filter: brightness(1.04) !important;
+}
+.device #desktop#desktop .iw-pf-cover {
+  border-color: #edebe759 !important;
+  box-shadow: inset 0 1px 0 #fffef3a6, inset 0 -1px 1px #fff9eb51 !important;
+}
+.device #desktop#desktop .iw-pf-avatar {
+  background-color: #17171bc2 !important;
+  box-shadow: 0 0 0 1px #eeeae851, 0 3px 12px #0908098a !important;
+}
+.device #desktop#desktop .app-icon > span:first-child {
+  background:
+    radial-gradient(63% 57% at 69% 64%, #d62d1c80 0%, #9f211650 33%, transparent 76%) padding-box,
+    linear-gradient(145deg, #aaa9ae39, #65656a26 37%, #15151960 76%, #7471772e) padding-box !important;
+  border: 1px solid var(--sv-edge) !important;
+  border-radius: 13px !important;
+  box-shadow: var(--sv-small-shadow) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.device #desktop#desktop .ios-dock {
+  background:
+    radial-gradient(55% 103% at 68% 69%, #b4261953 0%, #7e1a1333 40%, transparent 79%) padding-box,
+    linear-gradient(154deg, #a09ea52a, #53525b3e 44%, #1515196a 86%, #5a586035) padding-box !important;
+}
+.device #desktop#desktop .iw-photo-frame {
+  background-color: #25252c2a !important;
+  box-shadow: inset 0 0 0 1px #e4dce427 !important;
+}
+.device #appView #appBody :is(.btn, .route-nav-back, .route-nav-tab),
+.device #desktop#desktop :is(.iwce-panel, .pfe-panel) {
+  background: var(--sv-glass) !important;
+  border-color: var(--sv-edge) !important;
+  box-shadow: var(--sv-small-shadow) !important;
+}
+.device #desktop#desktop .iw-time {
+  font-family: var(--font-mono) !important;
+  letter-spacing: .035em !important;
+  color: #fff2eb !important;
+  text-shadow: 0 0 13px #d4372694 !important;
+}
+@supports (-webkit-background-clip: text) or (background-clip: text) {
+  .device #desktop#desktop .iw-time {
+    background: radial-gradient(circle, #fff4ed 0 1.1px, #d6553b40 1.4px, transparent 1.7px) 0 0 / 4.5px 4.5px;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    text-shadow: none !important;
+  }
+}
+/* ============================================================
+   ★ 主题名优化 · 清透猩红 / 黑红液体玻璃（全组件透明底 + 局部液化）
+   ------------------------------------------------------------
+   1 · 所有组件（个人卡 / 方卡 / 圆卡 / 时钟 / 信息 / Dock / 图标块 /
+       相框 / 头像 / 编辑块）一律透明底，壁纸完整透出；
+   2 · 取消折射光与动画：无 backdrop-filter、无动态光带；
+   3 · 玻璃覆盖区的壁纸局部液化由 v55 透镜层（.sv-lens）实现。
+   ============================================================ */
+@layer sv-finish {
+  .device {
+    --sv-glass: linear-gradient(140deg, #ffffff16 0%, #ffffff05 44%, #ffffff10 100%) !important;
+    --sv-cover: linear-gradient(150deg, #ffffff1a 0%, #ffffff06 36%, #ffffff10 100%) !important;
+    --v14-bar: #16161ac2 !important;
+    --v14-field-bg: #ffffff12 !important;
+    --v14-btn-bg: #ffffff14 !important;
+  }
+  .device #desktop#desktop :is(.iw-pf-card, .ios-widget--photo-square, .ios-widget--photo-circle, .ios-widget--clock, .ios-widget--messages, .ios-dock, .desk-edit-widget) {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid #f2f1ee5c !important;
+    box-shadow:
+      inset 0 1px 0 #ffffffe0,
+      inset 1px 0 0 #ffffff2e,
+      inset 0 -1px 1px #ffffff4d,
+      0 6px 20px #0000004a !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .device #desktop#desktop :is(.ios-widget, .ios-dock)::before,
+  .device #desktop#desktop :is(.ios-widget, .ios-dock)::after {
+    content: none !important;
+    display: none !important;
+    background: none !important;
+    box-shadow: none !important;
+    animation: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .device #desktop#desktop :is(.iw-pf-body, .iw-card-media, .iw-card-caption-box) {
+    background: transparent !important;
+    background-color: transparent !important;
+  }
+  .device #desktop#desktop .app-icon > span:first-child {
+    background: transparent !important;
+    border: 1px solid #f2f1ee5c !important;
+    border-radius: 13px !important;
+    box-shadow:
+      inset 0 1px 0 #ffffffe0,
+      inset 0 -1px 0 #ffffff59,
+      0 3px 9px #00000047 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon > span {
+    background: transparent !important;
+    border-color: #ffffff3d !important;
+    box-shadow: inset 0 1px 0 #ffffffb3, inset 0 -1px 0 #ffffff40 !important;
+  }
+  .device #desktop#desktop .iw-photo-frame {
+    background-color: transparent !important;
+    box-shadow: inset 0 0 0 1px #ffffff3d, inset 0 1px 0 #ffffff40 !important;
+  }
+  .device #desktop#desktop .iw-pf-avatar {
+    background-color: #ffffff1a !important;
+    box-shadow: 0 0 0 1px #ffffff73, inset 0 1px 0 #ffffffb3, 0 3px 12px #09080985 !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* ============================================================
+   ★ 可读性统合：Dock 应用名称 + 组件内文字清晰可读
+   ============================================================ */
+@layer sv-finish {
+  .device #desktop#desktop .ios-dock .app-icon {
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 2px !important;
+    min-height: 0 !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon label {
+    display: block !important;
+    font-size: 9.5px !important;
+    line-height: 1.2 !important;
+    margin: 0 !important;
+    opacity: 1 !important;
+    color: #fff8f6 !important;
+    text-shadow: 0 1px 1px #000000f0, 0 0 6px #000000c4 !important;
+    white-space: nowrap !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon > span:first-child {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 13px !important;
+  }
+  .device #desktop#desktop .ios-dock .app-icon > span:first-child svg.app-glyph {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .device #desktop#desktop :is(.app-icon label, .iw-pf-name, .iw-pf-handle, .iw-pf-bio, .iw-pf-loc,
+      .iw-card-caption, .iw-photo-hint, .iw-photo-label, .iw-title, .iw-count,
+      .iw-line-name, .iw-line-text, .iw-date, .iw-greet, .iw-tag, .iw-brand, .iw-clock-foot, .iw-pf-cover-hint) {
+    color: #fff8f6 !important;
+    text-shadow: 0 1px 1px #000000f0, 0 0 6px #000000c4, 0 0 12px #00000080 !important;
+  }
+  .device #desktop#desktop .iw-line.iw-line-unread .iw-line-name { color: #ffd9d7 !important; }
+  .device #desktop#desktop .iw-pf-avatar { text-shadow: 0 1px 2px #000000e6, 0 0 8px #000000a6 !important; }
+  .device #desktop#desktop .iw-count {
+    background: #170a0cd9 !important;
+    border-radius: 999px !important;
+    padding: 0 5px !important;
+    min-width: 16px !important;
+    text-align: center !important;
+  }
+  .device #desktop#desktop .iw-photo-hint {
+    background: transparent !important;
+    padding: 0 !important;
+  }
+}
+`;
+
+  function mark(id, css) { return '/* @sv-theme-preset:' + id + ' */\n' + css; }
+
+  var ORDER = ['liquid-glass', 'crimson-glow', 'translucent-crimson'];
+  var PRESETS = {
+    'liquid-glass': {
+      id: 'liquid-glass',
+      name: '🫧 液体玻璃',
+      tag: '全透明 · 透镜局部液化',
+      swatches: ['#0e0809', '#410e12', '#8e2019', '#f44940', '#fff1f2'],
+      legacy: /蜘蛛侠世界模拟器\s*·\s*液态玻璃/,
+      css: mark('liquid-glass', CSS_LIQUID)
+    },
+    'crimson-glow': {
+      id: 'crimson-glow',
+      name: '🔴 黑红磨砂',
+      tag: '磨砂颗粒 · 猩红发光面板',
+      swatches: ['#0e0809', '#241112', '#7b191a', '#e34243', '#ffe5e6'],
+      legacy: /蜘蛛侠世界模拟器\s*·\s*猩红发光面板/,
+      css: mark('crimson-glow', CSS_CRIMSON)
+    },
+    'translucent-crimson': {
+      id: 'translucent-crimson',
+      name: '🍷 黑红液体玻璃',
+      tag: '清透猩红 · 全组件透明底',
+      swatches: ['#0e0809', '#351617', '#a71f15', '#f44940', '#fff1f2'],
+      legacy: /蜘蛛侠世界模拟器\s*·\s*清透猩红/,
+      css: mark('translucent-crimson', CSS_TRANSLUCENT)
+    }
+  };
+
+  window.__svThemeExtras = {
+    order: ORDER.slice(),
+    presets: PRESETS,
+    has: function (id) { return Object.prototype.hasOwnProperty.call(PRESETS, id); },
+    cssOf: function (id) { return this.has(id) ? PRESETS[id].css : ''; },
+    /* 识别用户此前直接粘贴到「自定义 CSS」里的同款原稿，迁移为内置预设 */
+    detect: function (cssText) {
+      if (typeof cssText !== 'string' || !cssText) return '';
+      if (!/--sv-wall\s*:/.test(cssText)) return '';
+      for (var i = 0; i < ORDER.length; i++) {
+        var id = ORDER[i];
+        if (PRESETS[id].legacy.test(cssText)) return id;
+      }
+      return '';
+    }
+  };
+})();
+</script>
+
 <script id="desktop-theme-wall-v52">
 /* ============================================================
-   Spider-Verse · 移动端主题切换实时一致 + 自定义壁纸权威渲染 v52
+   Spider-Verse · 主题切换实时一致 + 自定义壁纸权威渲染 v52/v53
    ------------------------------------------------------------
-   根因（移动端 CDP 实测复现）：
-     1 · 外观预设分三族（v13 黑/白版、ios-desktop-upgrade 三套原创色板、
-         v33 五套 OKLab 主题预设）。点击 v33 预设会把完整令牌 + 壁纸
-         !important 规则写入 cfg.customCss / #custom-appearance-style；
-         再点回黑白版或原创色板时只改 #ios-palette-style，旧 customCss
-         不被清除，且它位于 head 更靠后、特异性相同，持续压住新色系，
-         出现「切换不实时 / 颜色混乱 / 不是当前预设色系」。
-     2 · 上传壁纸生成的 #desktop .wallpaper{ background:url(...)!important }
-         与 cfg.customCss 中 v33 主题自带壁纸规则同处一个 style 元素，
-         主题规则排在 url 规则之后，直接覆盖自定义壁纸；v39 却因检测到
-         url 而加 .v39-custom-wall 关闭点阵，最终显示主题默认渐变图。
-   修复：
-     · 单一权威点击入口（window capture）：三族预设互斥，任何切换都先
-       清理另一族的样式源与 cfg.customCss，再写入当前色系并同步明暗、
-       下拉框、编辑框、v14 令牌缓存；
-     · 状态持久化：刷新后按来源恢复互斥，防止旧色板与主题叠加；
-     · 自定义壁纸独立高特异性规则 #desktop.v52-custom-wall > .wallpaper，
-       置于 head 末尾，永远胜过主题内置壁纸；同步隐藏柔光伪元素与点阵；
-     · 包装 applyAppearance / dbHelper.saveImage，写入即回填并即时刷新。
+   四族外观预设：
+     · 黑白版（v13） / 原创色板（ios-desktop-upgrade 三套）
+     · v33 五套 OKLab 主题预设（cfg.customCss 承载，含 --sv-t0）
+     · v53 三套独立预设（液体玻璃 / 黑红磨砂 / 黑红液体玻璃，带 @sv-theme-preset 标记）
+   互斥原则（不污染）：
+     1 · 任何预设点击都先清空「另一族」的样式源与 cfg.customCss，再写入当前色系；
+     2 · 原创色板直接调用 ios-desktop-upgrade 暴露的原生 applyPalette，
+         不再对同一按钮嵌套 .click()（浏览器按 click-in-progress 规范会忽略，
+         曾导致从主题预设切回色板时样式清空、退回默认配色）；
+     3 · cfg.customCss 只允许「当前激活预设」或「用户点应用 CSS」写入，
+         旧闭包快照回写时受保护，不会让上一套色系死灰复燃；
+     4 · 刷新后按来源 + CSS 标记恢复唯一归属，旧版手动粘贴的三套原稿自动迁移；
+     5 · 自定义壁纸规则提高特异性，压过预设内置壁纸，永远生效；
+     6 · 每次切换后统一同步明暗、下拉框、编辑框与 v14 派生令牌。
    可整层回滚：删除 id 为 desktop-theme-wall-v52 的 script 标签。
    ============================================================ */
 (function () {
@@ -45630,8 +46888,11 @@ input:checked + .slider::after, input:checked + .v14-toggle-track::after {
   var STATE_KEY = 'sv_theme_source_v52';
   var PALETTE_STYLE_ID = 'ios-palette-style';
   var PALETTE_KEY = 'sv_palette_preset';
-  var PRESET_IDS = ['sunlit-tea', 'deep-sea', 'sakura-blush', 'ink-bamboo', 'night-amethyst'];
-  var PRESET_NAMES = ['☀️ 暖阳米茶', '🌊 深海夜航', '💎 碧玺绯晶', '🎋 墨竹青山', '🍃 彩叶青黛'];
+  var PRESET_IDS = ['sunlit-tea', 'deep-sea', 'sakura-blush', 'ink-bamboo', 'night-amethyst',
+                    'liquid-glass', 'crimson-glow', 'translucent-crimson'];
+  var PRESET_NAMES = ['☀️ 暖阳米茶', '🌊 深海夜航', '💎 碧玺绯晶', '🎋 墨竹青山', '🍃 彩叶青黛',
+                      '🫧 液体玻璃', '🔴 黑红磨砂', '🍷 黑红液体玻璃'];
+  var PALETTE_NAMES = { 'sakura-letter': '白版 · 晨雾', 'crystal-vein': '晶脉幽蓝', 'silver-weave': '黑版 · 深墨' };
 
   /* ---------- 1 · 基础样式：统一 body 底色 + 自定义壁纸隔离 ---------- */
   var css = `
@@ -45649,7 +46910,7 @@ body { background: var(--bg) !important; }
   base.textContent = css;
   if (!base.parentNode) document.head.appendChild(base);
 
-  /* ---------- 2 · 自定义壁纸权威规则 ---------- */
+  /* ---------- 2 · 配置读写与预设归属识别 ---------- */
   function getCfg() {
     try { return (typeof store !== 'undefined' && store.get) ? (store.get('sv_appearance', {}) || {}) : {}; }
     catch (e) { return {}; }
@@ -45662,20 +46923,80 @@ body { background: var(--bg) !important; }
       }
     } catch (e) {}
   }
+  function getState() {
+    try { return JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function setState(obj) {
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(obj)); } catch (e) {}
+  }
+  function markerIdOf(cssText) {
+    if (typeof cssText !== 'string') return '';
+    var m = cssText.match(/\/\*\s*@sv-theme-preset:([\w-]+)\s*\*\//);
+    return m ? m[1] : '';
+  }
+  /* 是否为受管预设 CSS：v53 标记 / v33 令牌 / 三套原稿直接粘贴的旧版 */
+  function isManagedCss(cssText) {
+    if (typeof cssText !== 'string' || !cssText) return false;
+    if (markerIdOf(cssText)) return true;
+    if (/--sv-t0\s*:/.test(cssText)) return true;
+    var ex = window.__svThemeExtras;
+    if (ex && typeof ex.detect === 'function') {
+      try { if (ex.detect(cssText)) return true; } catch (e) {}
+    }
+    return false;
+  }
+  function detectPresetId(cssText) {
+    if (typeof cssText !== 'string' || !cssText) return '';
+    var mid = markerIdOf(cssText);
+    if (mid && PRESET_IDS.indexOf(mid) >= 0) return mid;
+    var ex = window.__svThemeExtras;
+    if (ex && typeof ex.detect === 'function') {
+      try { var id = ex.detect(cssText); if (id && PRESET_IDS.indexOf(id) >= 0) return id; } catch (e) {}
+    }
+    if (/--sv-t0\s*:/.test(cssText)) {
+      var v33 = window.__svThemeV33;
+      if (v33 && typeof v33.cssOf === 'function') {
+        var norm = cssText.replace(/\s+/g, ' ').trim();
+        for (var i = 0; i < PRESET_IDS.length; i++) {
+          var c = v33.cssOf(PRESET_IDS[i]);
+          if (c && c.replace(/\s+/g, ' ').trim() === norm) return PRESET_IDS[i];
+        }
+      }
+    }
+    return '';
+  }
+  function presetCssOf(id) {
+    var ex = window.__svThemeExtras;
+    if (ex && typeof ex.cssOf === 'function') {
+      var c = ex.cssOf(id);
+      if (c) return c;
+    }
+    var v33 = window.__svThemeV33;
+    if (v33 && typeof v33.cssOf === 'function') return v33.cssOf(id) || '';
+    return '';
+  }
+
   /* 原生上传回调持有进入外观页时的旧 cfg 快照，回写会抹掉刚切换的主题；
-     非 v52 内部写入时补齐当前主题字段，避免主题与壁纸互相覆盖 */
+     非主题层内部写入时，受管 preset CSS 以当前激活主题为唯一准绳 */
   if (typeof store !== 'undefined' && typeof store.set === 'function' && !store.__svV52) {
     var origStoreSet = store.set.bind(store);
     store.set = function (key, val) {
       if (key === 'sv_appearance' && !window.__svV52SettingTheme && val && typeof val === 'object') {
         try {
-          var cur = (typeof store.get === 'function' ? store.get('sv_appearance', {}) : null) || {};
-          if (isPresetCss(cur.customCss)) {
-            /* 旧快照缺失主题或携带更早的预设 CSS，均以当前最新主题为准；
-               显式清空（""）或用户自写 CSS 则原样放行 */
-            if (!Object.prototype.hasOwnProperty.call(val, 'customCss') ||
-                (isPresetCss(val.customCss) && val.customCss !== cur.customCss)) {
-              val.customCss = cur.customCss;
+          var cur = getCfg();
+          var st = getState();
+          var kind = st && st.kind;
+          if (kind !== 'custom') {
+            var curCss = cur.customCss;
+            var valCss = val.customCss;
+            if (valCss !== curCss) {
+              if (curCss !== undefined && isManagedCss(curCss)) {
+                /* 当前由受管预设驱动：旧快照 / 其它预设的 CSS 一律不得覆盖 */
+                val.customCss = curCss;
+              } else if (curCss === undefined && isManagedCss(valCss)) {
+                /* 当前为纯色板：禁止旧预设 CSS 借旧快照回流 */
+                delete val.customCss;
+              }
             }
           }
         } catch (e) {}
@@ -45684,6 +47005,8 @@ body { background: var(--bg) !important; }
     };
     store.__svV52 = true;
   }
+
+  /* ---------- 3 · 自定义壁纸权威规则 ---------- */
   function resolveWall(cfg) {
     if (!cfg || !cfg.wallpaper) return '';
     if (cfg.wallpaper.indexOf('idb:') !== 0) return String(cfg.wallpaper);
@@ -45700,7 +47023,8 @@ body { background: var(--bg) !important; }
     var el = document.getElementById(WALL_ID) || document.createElement('style');
     el.id = WALL_ID;
     if (wp && /^(data:image\/|blob:|https?:\/\/)/i.test(wp)) {
-      el.textContent = '#desktop.v52-custom-wall > .wallpaper { background: ' +
+      /* 特异性高于三套 v53 预设内置的 .device #desktop#desktop .wallpaper 规则 */
+      el.textContent = 'html body .device #desktop#desktop.v52-custom-wall > .wallpaper { background: ' +
         wallUrlValue(wp) + ' center/cover no-repeat !important; }';
     } else {
       el.textContent = '';
@@ -45751,17 +47075,16 @@ body { background: var(--bg) !important; }
     dbHelper.__svV52 = true;
   }
 
-  /* ---------- 3 · 三族主题互斥切换 ---------- */
+  /* ---------- 4 · 四族主题互斥切换 ---------- */
   function palStyle() { return document.getElementById(PALETTE_STYLE_ID); }
-  function isPresetCss(s) { return typeof s === 'string' && /--sv-t0\s*:/.test(s); }
-  function clearPresetCss() {
+  function clearCustomCss() {
     var cfg = getCfg();
-    if (isPresetCss(cfg.customCss)) {
+    if (Object.prototype.hasOwnProperty.call(cfg, 'customCss')) {
       delete cfg.customCss;
       setCfg(cfg);
-      var ta = document.getElementById('ap_css');
-      if (ta) ta.value = '';
     }
+    var ta = document.getElementById('ap_css');
+    if (ta) ta.value = '';
   }
   function syncSelect(value) {
     var sel = document.getElementById('s_theme');
@@ -45779,66 +47102,71 @@ body { background: var(--bg) !important; }
   function toast(msg) {
     try { if (typeof window.toast === 'function') window.toast(msg); } catch (e) {}
   }
-  function ensureGridButtons() {
-    /* v13 / ios-desktop-upgrade 的按钮注入为异步 observer，点击前确保存在 */
-    try {
-      var g = document.getElementById('themePresetGrid');
-      if (g && g.getAttribute('data-v13') !== '1' &&
-          typeof window.__svStabilizers === 'object') {
-        /* 其 observer 会自行补齐；不手动干预 DOM */
-      }
-    } catch (e) {}
-  }
-
-  function applyPaletteById(id, label, mode) {
-    ensureGridButtons();
-    clearPresetCss();
+  function applyPaletteById(id, label, mode, silent, stateObj, keepCustom) {
+    if (!keepCustom) clearCustomCss();
+    var curPal = palStyle();
+    if (curPal) curPal.textContent = '';
     var p = palStyle();
-    if (p) p.textContent = '';
-    var btn = document.querySelector('#themePresetGrid .ios-palette-btn[data-palette="' + id + '"]');
-    if (btn) {
-      /* 借原按钮触发 ios-desktop-upgrade 内部 applyPalette，v52 内部标志放行 */
-      window.__svV52Internal = 1;
-      try { btn.click(); } finally { window.__svV52Internal = 0; }
-    } else if (p && window.__svPaletteCssFallback && window.__svPaletteCssFallback[id]) {
-      p.textContent = window.__svPaletteCssFallback[id];
-      document.body.classList.toggle('theme-light', id === 'sakura-letter');
-      try { localStorage.setItem(PALETTE_KEY, id); } catch (e) {}
+    var ok = false;
+    if (typeof window.__svApplyPaletteNative === 'function') {
+      try { window.__svApplyPaletteNative(id, true); ok = true; } catch (e) {}
     }
-    syncSelect(mode || (id === 'sakura-letter' ? 'light' : 'dark'));
-    document.body.classList.toggle('theme-light', (mode || (id === 'sakura-letter' ? 'light' : 'dark')) === 'light');
-    try { localStorage.setItem(STATE_KEY, JSON.stringify({ kind: 'palette', id: id })); } catch (e) {}
+    if (!ok) {
+      if (!p) {
+        p = document.createElement('style');
+        p.id = PALETTE_STYLE_ID;
+        document.head.appendChild(p);
+      }
+      if (window.__svPaletteCssFallback && window.__svPaletteCssFallback[id]) {
+        p.textContent = window.__svPaletteCssFallback[id];
+        document.body.classList.toggle('theme-light', id === 'sakura-letter');
+        try { localStorage.setItem(PALETTE_KEY, id); } catch (e) {}
+      }
+    }
+    var modeVal = mode || (id === 'sakura-letter' ? 'light' : 'dark');
+    syncSelect(modeVal);
+    document.body.classList.toggle('theme-light', modeVal === 'light');
+    setState(stateObj || { kind: 'palette', id: id });
     refreshAll();
-    toast(label || ('已应用色系：' + (id === 'sakura-letter' ? '白版 · 晨雾' : id === 'silver-weave' ? '黑版 · 深墨' : id)));
+    if (!silent) toast(label || ('已应用色系：' + (PALETTE_NAMES[id] || id)));
   }
-
-  function applyV33Preset(idx, label, silent) {
-    var id = PRESET_IDS[idx] || PRESET_IDS[0];
-    var name = label || PRESET_NAMES[idx] || id;
-    var v33 = window.__svThemeV33;
-    if (!v33 || typeof v33.cssOf !== 'function') return;
+  function applyPresetByIdx(idx, label, silent) {
+    var id = PRESET_IDS[idx];
+    if (!id) return false;
+    var presetCss = presetCssOf(id);
+    if (!presetCss) return false;
     var p = palStyle();
     if (p) p.textContent = ''; /* 清除色板令牌，杜绝与新主题叠加 */
     var cfg = getCfg();
-    cfg.customCss = v33.cssOf(id);
+    cfg.customCss = presetCss;
     setCfg(cfg);
     syncSelect('dark');
     document.body.classList.remove('theme-light');
-    try { localStorage.setItem(STATE_KEY, JSON.stringify({ kind: 'preset', id: id, idx: idx })); } catch (e) {}
+    setState({ kind: 'preset', id: id, idx: idx });
     var ta = document.getElementById('ap_css');
-    if (ta) ta.value = cfg.customCss;
+    if (ta) ta.value = presetCss;
     refreshAll();
-    if (!silent) toast('已应用：' + name);
+    if (!silent) toast('已应用：' + (label || PRESET_NAMES[idx] || id));
+    return true;
+  }
+  function applyReset(silent) {
+    clearCustomCss();
+    /* 恢复默认 = 回到内置默认色板（黑版·深墨），而不是上一次点过的色板 */
+    var palId = 'silver-weave';
+    applyPaletteById(palId, '', 'dark', true);
+    if (!silent) toast('已恢复默认配色');
   }
 
   window.__svApplyThemeV52 = function (kind, value, label) {
     if (kind === 'mode') {
-      applyPaletteById(value === 'light' ? 'sakura-letter' : 'silver-weave',
-        label || (value === 'light' ? '已应用：白版 · 晨雾' : '已应用：黑版 · 深墨'), value);
+      var mid = value === 'light' ? 'sakura-letter' : 'silver-weave';
+      applyPaletteById(mid, label || ('已应用：' + PALETTE_NAMES[mid]), value);
     } else if (kind === 'palette') {
       applyPaletteById(value, label);
     } else if (kind === 'preset') {
-      applyV33Preset(parseInt(value, 10), label);
+      applyPresetByIdx(parseInt(value, 10), label);
+    } else if (kind === 'reset') {
+      applyReset(false);
     }
   };
 
@@ -45847,6 +47175,13 @@ body { background: var(--bg) !important; }
     if (window.__svV52Internal) return;
     var t = e.target;
     if (!t || !t.closest) return;
+
+    if (t.closest('#themeResetBtn')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      applyReset(false);
+      return;
+    }
 
     var btn = t.closest('#themePresetGrid .theme-preset');
     if (btn) {
@@ -45865,12 +47200,8 @@ body { background: var(--bg) !important; }
     }
 
     if (t.closest('#save_css')) {
-      try { localStorage.setItem(STATE_KEY, JSON.stringify({ kind: 'custom' })); } catch (e) {}
-      return;
-    }
-
-    if (t.closest('#themeResetBtn')) {
-      try { localStorage.setItem(STATE_KEY, JSON.stringify({ kind: 'palette', id: 'silver-weave' })); } catch (e) {}
+      /* 用户主动应用自定义 CSS：标记为 custom，允许任意 CSS 写入 */
+      setState({ kind: 'custom' });
       return;
     }
 
@@ -45883,18 +47214,42 @@ body { background: var(--bg) !important; }
     }
   }, true);
 
-  /* ---------- 4 · 刷新后状态互斥恢复 ---------- */
+  /* ---------- 5 · 刷新后状态互斥恢复（含旧版粘贴原稿迁移） ---------- */
   function restoreState() {
-    var st = null;
-    try { st = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) {}
+    var st = getState();
+    var cfg = getCfg();
+    var cfgCss = typeof cfg.customCss === 'string' ? cfg.customCss : '';
+
+    /* 5.1 以配置中的受管 CSS 为准（含旧版直接粘贴的三套原稿 / v33 预设） */
+    var cssPresetId = detectPresetId(cfgCss);
+    if (cssPresetId) {
+      var ci = PRESET_IDS.indexOf(cssPresetId);
+      if (ci >= 0 && applyPresetByIdx(ci, '', true)) { syncWall(); return; }
+    }
+
+    /* 5.2 记录为预设但配置缺失：按记录重新落地唯一预设 */
     if (st && st.kind === 'preset') {
-      applyV33Preset(typeof st.idx === 'number' ? st.idx : PRESET_IDS.indexOf(st.id), '', true);
+      var si = (typeof st.idx === 'number' && PRESET_IDS[st.idx] === st.id) ? st.idx : PRESET_IDS.indexOf(st.id);
+      if (si >= 0 && applyPresetByIdx(si, '', true)) { syncWall(); return; }
+    }
+
+    /* 5.3 色板 / 自定义 CSS：清掉任何可能残留的受管预设 CSS */
+    if (isManagedCss(cfgCss)) {
+      delete cfg.customCss;
+      setCfg(cfg);
+      var ta = document.getElementById('ap_css');
+      if (ta) ta.value = '';
+    }
+    var palId = (st && st.kind === 'palette' && st.id) ? st.id : null;
+    if (!palId) { try { palId = localStorage.getItem(PALETTE_KEY) || 'silver-weave'; } catch (e) { palId = 'silver-weave'; } }
+    if (window.__svPaletteCssFallback && !window.__svPaletteCssFallback[palId]) palId = 'silver-weave';
+    var hasUserCustom = !!(cfgCss && !isManagedCss(cfgCss));
+    if ((st && st.kind === 'custom') || hasUserCustom) {
+      var customMode = null;
+      try { customMode = localStorage.getItem('sv_theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+      applyPaletteById(palId, '', customMode || (palId === 'sakura-letter' ? 'light' : 'dark'), true, { kind: 'custom' }, true);
     } else {
-      clearPresetCss();
-      var p = palStyle();
-      if (p && p.textContent && st && st.kind === 'palette' && st.id) {
-        /* 保持 ios-desktop-upgrade 初始写入的色板 */
-      }
+      applyPaletteById(palId, '', palId === 'sakura-letter' ? 'light' : 'dark', true);
     }
     syncWall();
   }
@@ -45914,6 +47269,7 @@ body { background: var(--bg) !important; }
   });
 })();
 </script>
+
 <!-- ===== 长剧情选项排版兜底：解除 v34 全局 nowrap 与 v14/v22 居中 flex 造成的溢出 ===== -->
 <style id="story-options-wrap-fix">
 /* 用若干不存在的 ID 抬高选择器权重，压过 v14/v22/v34 的高权重 !important 规则 */
@@ -45922,7 +47278,6 @@ body { background: var(--bg) !important; }
 #appView #appBody button.dt-opt:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
 #appView #appBody button.sch-event-opt:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
 #appView #appBody button.sch-q-opt:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
-#appView #appBody button.v14-wrap-safe:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
 #appView #appBody #sqOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
 #appView #appBody #patrolOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
 #appView #appBody #thOptions button:not(#__so1):not(#__so2):not(#__so3):not(#__so4):not(#__so5):not(#__so6),
@@ -46433,6 +47788,1431 @@ button.pov-opt:not(#__so1):not(#__so2):not(#__so3) {
     id: 'desktop-photo-persist-v51',
     fn: restoreAll
   });
+})();
+</script>
+
+<script id="desktop-theme-wallpaper-v54">
+/* ============================================================
+   Spider-Verse · 外观预设下自定义壁纸支持与状态提示 v54
+   ------------------------------------------------------------
+   1 · 自定义壁纸与外观预设彻底解耦：
+       壁纸写在 sv_appearance.wallpaper，预设在 sv_appearance.customCss，
+       任意预设 / 色板切换后自定义壁纸仍然保留（v52 权威规则生效）。
+   2 · 壁纸卡片文案明确「设为自定义壁纸，优先级高于任意外观预设」；
+       状态条 #ap_wall_state 实时显示当前壁纸来源。
+   3 · v55 修复：所有文字写入均先比较再赋值，杜绝
+       「写 textContent → 触发 MutationObserver → 再写」的自激循环，
+       消除界面切换时的周期性重排与卡顿。
+   ============================================================ */
+(function () {
+  'use strict';
+  var NAMES = {
+    'liquid-glass': '液态玻璃', 'crimson-glow': '黑红磨砂', 'translucent-crimson': '黑红液体玻璃',
+    'sunlit-tea': '暖阳米茶', 'deep-sea': '深海夜航', 'sakura-blush': '碧玺绯晶',
+    'ink-bamboo': '墨竹青山', 'night-amethyst': '彩叶青黛',
+    'sakura-letter': '白版 · 晨雾', 'crystal-vein': '晶脉幽蓝', 'silver-weave': '黑版 · 深墨'
+  };
+  function cfg() {
+    try { return (typeof store !== 'undefined' && store.get) ? (store.get('sv_appearance', {}) || {}) : {}; }
+    catch (e) { return {}; }
+  }
+  function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  function activeThemeName() {
+    var c = cfg();
+    var css = typeof c.customCss === 'string' ? c.customCss : '';
+    var m = css.match(/@sv-theme-preset:([\w-]+)/);
+    if (m && NAMES[m[1]]) return NAMES[m[1]];
+    if (/--sv-t0\s*:/.test(css)) return '主题预设';
+    var pal = '';
+    try { pal = localStorage.getItem('sv_palette_preset') || ''; } catch (e) {}
+    if (pal && NAMES[pal]) return NAMES[pal];
+    if (css && !/^\s*$/.test(css)) return '自定义 CSS';
+    return '默认外观';
+  }
+  function paint() {
+    var btn = document.getElementById('ap_wall_btn');
+    if (!btn) return;
+    var card = btn.closest ? btn.closest('.card') : null;
+    if (!card) return;
+    if (btn.dataset.v54 !== '1') {
+      btn.dataset.v54 = '1';
+      if (!btn.disabled) setText(btn, '📁 选择壁纸图片 · 设为自定义壁纸');
+    }
+    setText(card.querySelector('label'), '上传图片（设为自定义壁纸，优先级高于任意外观预设）');
+    setText(card.querySelector('#clear_wall'), '恢复预设自带壁纸（移除自定义壁纸）');
+    var c = cfg();
+    var custom = !!(c && c.wallpaper);
+    var box = document.getElementById('ap_wall_state');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'ap_wall_state';
+      box.style.cssText = 'display:flex;align-items:center;gap:6px;margin:8px 0 2px;padding:7px 10px;border-radius:10px;font-size:11px;line-height:1.55;color:var(--muted);background:color-mix(in srgb, var(--text) 6%, transparent);border:1px solid color-mix(in srgb, var(--text) 12%, transparent);';
+      var field = btn.closest ? btn.closest('.field') : null;
+      if (field && field.parentNode) field.parentNode.insertBefore(box, field.nextSibling);
+      else if (clear && clear.parentNode) clear.parentNode.insertBefore(box, clear);
+      else return;
+    }
+    var theme = activeThemeName();
+    setText(box, custom
+      ? '🖼️ 当前壁纸：自定义壁纸生效中 · 已独立于外观预设，切换任意预设都会保留'
+      : '🎨 当前壁纸：跟随「' + theme + '」自带壁纸 · 上传图片即可替换为自定义壁纸');
+    if (box.dataset.custom !== (custom ? '1' : '0')) box.dataset.custom = custom ? '1' : '0';
+  }
+  function bind() {
+    if (document.__svV54Bound) return;
+    document.__svV54Bound = 1;
+    document.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || t.id !== 'ap_wall') return;
+      setTimeout(paint, 60); setTimeout(paint, 800); setTimeout(paint, 1800); setTimeout(paint, 3200);
+    }, true);
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('#clear_wall')) {
+        setTimeout(paint, 80); setTimeout(paint, 700); setTimeout(paint, 1600);
+      }
+      if (t.closest('#themePresetGrid .theme-preset, #themeResetBtn')) {
+        setTimeout(paint, 60); setTimeout(paint, 300);
+      }
+    }, true);
+  }
+  bind();
+  if (typeof MutationObserver !== 'undefined') {
+    var timer = null;
+    new MutationObserver(function () {
+      if (timer) return;
+      timer = setTimeout(function () { timer = null; paint(); }, 160);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+  window.addEventListener('load', function () { setTimeout(paint, 400); setTimeout(paint, 1500); });
+  (window.__svStabilizers = window.__svStabilizers || []).push({ id: 'desktop-theme-wallpaper-v54', fn: paint });
+})();
+</script>
+
+<script id="desktop-glass-lens-v55">
+/* ============================================================
+   Spider-Verse · 液态玻璃透镜液化 + 布局修复 v55
+   ------------------------------------------------------------
+   1 · 液态玻璃折射透镜（.sv-lens）：算法移植自 hyalite v0.5.0
+       （github.com/VII-Cae/hyalite--liquid-glass，MIT）
+       在液态玻璃 / 黑红液体玻璃预设下，为每个玻璃壳体
+       （个人卡 / 方卡 / 圆卡 / 时钟 / 信息 / Dock / 编辑块）
+       铺一层「玻璃板」折射层，结构与滤镜链与 hyalite 一致：
+         · 圆角矩形 SDF 量出每个像素到边缘的深度（圆角/胶囊/正圆都精确）；
+         · 斯涅尔定律（n=1.5）算出视线穿过斜边后的横向偏移，斜率上限
+           slope>1 时位移场折叠 —— 边缘聚拢出液态玻璃的折射与漩涡；
+         · 位移贴图（R/G = 向内偏移，B = 带符号的边缘剖面）交给
+           feDisplacementMap；B<128 处 multiply 压暗（放大摊薄 + 菲涅尔损失），
+           B>128 处叠加受光（宽菲涅尔泛光 + 很窄的高光镜线）；
+         · 中心（深度 ≥ 斜边宽度）位移恒为 0：1:1 清晰透出背景，
+           不叠加任何乳白/雾化渐变；外缘亮线/暗细线用 CSS 内阴影画在 ::after
+           上，保持像素级锐利；Dock 与各组件同一套效果；
+         · 几何随元素缩放（斜边 = 短边 22%，14~32px；厚度 = 斜边 1.6 倍），
+           静态层，无动画、无 backdrop-filter，壁纸变更/尺寸变化时自动重建贴图。
+   2 · 取消光线折射：不再使用 url(#...) backdrop 滤镜与动态光带。
+   3 · 布局修复：
+        · 方卡 / 圆卡「上传图片」提示严格水平垂直居中（box-sizing 修正）；
+        · 时钟按容器高度自适应：紧凑高度隐藏装饰问候语，时间/日期/
+          底部好感度全部完整显示；
+        · 个人简介按卡片高度自适应字号与头像，最后一行不再被裁切；
+        · 外观路由导航标签（主题与壁纸 / 形象与素材 / 生图设定）
+          恢复单行胶囊布局，文字不再被裁切。
+   可整层回滚：删除 id 为 desktop-glass-lens-v55 的 script 标签。
+   ============================================================ */
+(function () {
+  'use strict';
+
+  var STYLE_ID = 'desktop-glass-lens-v55-style';
+  var css = `
+/* ---------- A · 外观路由导航标签：单行胶囊、文字完整 ---------- */
+#appView#appView #appBody#appBody .route-nav { padding: 9px 10px !important; gap: 8px !important; overflow: visible !important; }
+#appView#appView #appBody#appBody .route-nav .route-nav-track {
+  height: 36px !important;
+  min-height: 36px !important;
+  align-items: center !important;
+  gap: 4px !important;
+  overflow: visible !important;
+}
+#appView#appView #appBody#appBody .route-nav .route-nav-tab.route-nav-tab {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex: 1 1 0 !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 4px !important;
+  gap: 3px !important;
+  box-sizing: border-box !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: clip !important;
+  vertical-align: middle !important;
+}
+#appView#appView #appBody#appBody .route-nav .route-nav-tab > span:first-child {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  width: 12px !important;
+  height: 12px !important;
+}
+#appView#appView #appBody#appBody .route-nav .route-nav-tab .ui-ico,
+#appView#appView #appBody#appBody .route-nav .route-nav-tab svg {
+  width: 12px !important;
+  height: 12px !important;
+  flex: 0 0 12px !important;
+  margin: 0 !important;
+  display: block !important;
+}
+#appView#appView #appBody#appBody .route-nav .route-nav-tab > span:last-child {
+  display: inline-block !important;
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: nowrap !important;
+  line-height: 1.1 !important;
+  letter-spacing: 0 !important;
+}
+#appView#appView #appBody#appBody .route-nav .route-nav-back {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex: 0 0 auto !important;
+  height: 34px !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+@media (max-width: 480px) {
+  #appView#appView #appBody#appBody .route-nav { gap: 5px !important; padding: 9px 8px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-back { padding: 0 8px !important; font-size: 10.5px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-track { gap: 2px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-tab.route-nav-tab { padding: 0 2px !important; gap: 2px !important; font-size: 10.5px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-tab > span:first-child { width: 12px !important; height: 12px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-tab .ui-ico,
+  #appView#appView #appBody#appBody .route-nav .route-nav-tab svg { width: 12px !important; height: 12px !important; flex-basis: 12px !important; }
+}
+@media (max-width: 360px) {
+  #appView#appView #appBody#appBody .route-nav { gap: 4px !important; padding: 8px 6px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-back { padding: 0 6px !important; font-size: 10px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-track { gap: 2px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-tab.route-nav-tab { padding: 0 2px !important; gap: 2px !important; font-size: 10px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-tab > span:first-child { width: 11px !important; height: 11px !important; }
+  #appView#appView #appBody#appBody .route-nav .route-nav-tab .ui-ico,
+  #appView#appView #appBody#appBody .route-nav .route-nav-tab svg { width: 11px !important; height: 11px !important; flex-basis: 11px !important; }
+}
+
+/* ---------- B · 方卡 / 圆卡：上传图片提示严格居中 ---------- */
+#desktop#desktop .iw-photo-frame .iw-photo-hint,
+#desktop#desktop .iw-photo-hint {
+  position: absolute !important;
+  inset: 0 !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  text-align: center !important;
+  line-height: 1.2 !important;
+  background: transparent !important;
+  border-radius: inherit !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+#desktop#desktop .iw-photo-hint > span {
+  display: block !important;
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 9.5px !important;
+  line-height: 1.2 !important;
+  text-align: center !important;
+  max-width: 96% !important;
+  white-space: nowrap !important;
+}
+#desktop#desktop .iw-photo-hint svg {
+  display: block !important;
+  width: 18px !important;
+  height: 18px !important;
+  margin: 0 auto !important;
+  flex: 0 0 auto !important;
+}
+
+/* ---------- C · 时钟组件：按容器高度自适应，杜绝文字裁切 ---------- */
+#desktop#desktop .ios-widget--clock {
+  container-type: size !important;
+  container-name: svclock !important;
+  padding: 9px 13px 8px !important;
+  gap: 3px !important;
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+#desktop#desktop .ios-widget--clock .iw-head {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1 !important;
+  align-items: center !important;
+}
+#desktop#desktop .ios-widget--clock .iw-brand {
+  width: 12px !important;
+  height: 12px !important;
+  flex: 0 0 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+#desktop#desktop .ios-widget--clock .iw-brand svg {
+  width: 12px !important;
+  height: 12px !important;
+  display: block !important;
+}
+#desktop#desktop .ios-widget--clock .iw-title {
+  font-size: 9px !important;
+  line-height: 1.15 !important;
+  letter-spacing: .12em !important;
+}
+#desktop#desktop .ios-widget--clock .iw-clock-main {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: flex-start !important;
+  gap: 1px !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+}
+#desktop#desktop .ios-widget--clock .iw-time {
+  flex: 0 0 auto !important;
+  font-size: clamp(22px, 33cqh, 40px) !important;
+  line-height: 1.04 !important;
+  margin: 0 !important;
+}
+#desktop#desktop .ios-widget--clock .iw-date {
+  flex: 0 0 auto !important;
+  font-size: clamp(9px, 10.4cqh, 11.5px) !important;
+  line-height: 1.25 !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+#desktop#desktop .ios-widget--clock .iw-greet {
+  flex: 0 0 auto !important;
+  margin: 2px 0 0 !important;
+  font-size: 10.5px !important;
+  line-height: 1.3 !important;
+  max-width: 100% !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+#desktop#desktop .ios-widget--clock .iw-clock-foot {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 4px 0 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  font-size: 9.5px !important;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+}
+#desktop#desktop .ios-widget--clock .iw-clock-foot strong {
+  font-size: 10.5px !important;
+  line-height: inherit !important;
+}
+@container svclock (max-height: 150px) {
+  #desktop#desktop .ios-widget--clock .iw-greet { display: none !important; }
+  #desktop#desktop .ios-widget--clock .iw-time { font-size: clamp(22px, 34cqh, 36px) !important; }
+}
+
+/* ---------- D · 个人简介：按容器高度自适应，最后一行不被裁切 ---------- */
+#desktop#desktop .ios-widget--profile {
+  container-type: size !important;
+  container-name: svprofile !important;
+}
+#desktop#desktop .ios-widget--profile .iw-pf-body {
+  padding: 2px 8px 5px !important;
+  gap: 1px !important;
+  justify-content: flex-start !important;
+  overflow: hidden !important;
+}
+#desktop#desktop .ios-widget--profile .iw-pf-bio {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  overflow: hidden !important;
+}
+@container svprofile (max-height: 190px) {
+  #desktop#desktop .ios-widget--profile .iw-pf-avatar {
+    width: 38px !important;
+    height: 38px !important;
+    flex: 0 0 38px !important;
+    margin: -17px auto 0 !important;
+    border-width: 2px !important;
+    font-size: 15px !important;
+  }
+  #desktop#desktop .ios-widget--profile .iw-pf-body { padding: 2px 8px 4px !important; gap: 0 !important; }
+  #desktop#desktop .ios-widget--profile .iw-pf-name { font-size: 11.5px !important; line-height: 1.18 !important; }
+  #desktop#desktop .ios-widget--profile .iw-pf-handle { font-size: 8.8px !important; line-height: 1.15 !important; }
+  #desktop#desktop .ios-widget--profile .iw-pf-bio { font-size: 9px !important; line-height: 1.18 !important; }
+  #desktop#desktop .ios-widget--profile .iw-pf-loc { font-size: 8.6px !important; line-height: 1.18 !important; }
+}
+@container svprofile (max-height: 148px) {
+  #desktop#desktop .ios-widget--profile .iw-pf-avatar {
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+    margin: -14px auto 0 !important;
+    font-size: 13px !important;
+  }
+  #desktop#desktop .ios-widget--profile .iw-pf-bio { -webkit-line-clamp: 1 !important; }
+  #desktop#desktop .ios-widget--profile .iw-pf-name { font-size: 10.8px !important; }
+  #desktop#desktop .ios-widget--profile .iw-pf-loc { font-size: 8px !important; }
+}
+
+/* ---------- E · 液态玻璃透镜层：圆角矩形 SDF + 斯涅尔折射 + 位移贴图（无乳白/无雾化） ---------- */
+#desktop#desktop .sv-has-lens { position: relative !important; isolation: isolate !important; }
+#desktop#desktop .sv-has-lens > *:not(.sv-lens) { z-index: 1 !important; }
+#desktop#desktop .sv-lc { position: relative !important; z-index: 1 !important; }
+#desktop#desktop .sv-lens {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: inherit !important;
+  overflow: hidden !important;
+  background: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+  transform: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+/* 折射层：与壳体等大的滤镜宿主；壁纸副本在内部按壁纸坐标原位对齐（1:1，不缩放） */
+#desktop#desktop .sv-lens-bg {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: hidden !important;
+  background: none !important;
+  pointer-events: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+#desktop#desktop .sv-lens-wp {
+  position: absolute !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  filter: none !important;
+  transform-origin: 0 0 !important;
+  backface-visibility: hidden;
+  pointer-events: none !important;
+  animation: none !important;
+  transition: none !important;
+}
+/* 外缘亮线 / 压暗细线：未经滤镜的 CSS 内阴影，保持像素级锐利 */
+#desktop#desktop .sv-lens::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  border-radius: inherit !important;
+  pointer-events: none !important;
+  background: none !important;
+  box-shadow: var(--sv-edge, none) !important;
+  animation: none !important;
+}
+/* 切屏衔接快照（v51 .v51-ghost）：把折射滤镜降级为纯壁纸副本（1:1 与原位一致），
+   滑动期间不再为快照重复栅格化 SVG 滤镜，杜绝对离场页的二次重绘 */
+#desktop#desktop .v51-ghost .sv-lens-bg { filter: none !important; }
+`;
+  var el = document.getElementById(STYLE_ID) || document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = css;
+  if (!el.parentNode) document.head.appendChild(el);
+
+  /* ---------- 透镜层引擎：圆角矩形 SDF → 斯涅尔定律 → 一张位移贴图 → feDisplacementMap ----------
+     算法移植自 hyalite v0.5.0（github.com/VII-Cae/hyalite--liquid-glass，MIT）：
+       · 把每个玻璃壳体当作一块带斜边（bevel）的玻璃板：先用圆角矩形有向距离场 SDF
+         求每个像素到边缘的深度 depth（圆角/胶囊/正圆都精确）；
+       · 视线在斜面上按折射率 n=1.5 折射，穿过剩余厚度后落到背景上，得到横向偏移 m(depth)：
+         边缘最大、到斜边内缘衰减为 0；斜率上限 slope>1 时位移场「折叠」，同一背景在窄边里
+         出现两次 —— 这就是液态玻璃在边缘聚拢出液态漩涡的来源；
+       · 位移贴图 R/G 通道 = 沿外法线的向内偏移，B 通道 = 带符号的边缘剖面：
+         负值把边缘压暗（放大摊薄的焦散 + 菲涅尔透射损失），正值是边缘受光
+         （宽菲涅尔泛光 + 一条很窄的高光镜线）；
+       · 滤镜链：feImage(贴图) → feGaussianBlur(中心轻微霜化) → 按通道色散的
+         feDisplacementMap → 用 B 通道 multiply 压暗 → 边缘环带内饱和修正 → 叠加受光；
+       · 外缘那圈像素级亮线/暗细线交给 CSS 内阴影（--sv-edge），不受滤镜模糊影响。
+     中心区域（深度 ≥ bevel）位移恒为 0：保持 1:1 清晰透出背景，不叠加任何乳白/雾化层。 */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var N_GLASS = 1.5;            /* 普通玻璃折射率 */
+  var ABSORB = 0.50 / 0.46;     /* 菲涅尔透射损失占 shade 的比例（与 rim 的配比是调好的常量） */
+  var GLOW = 0.40 / 1.76;       /* 宽菲涅尔泛光占 rim 的比例 */
+  var SHARP = 44;               /* 紧致高光镜线的指数 */
+  var LIP = 0.3;                /* lip 截面中段的下凹量 */
+  var AA_SLOPE = 0.3;           /* 两遍位移消锯齿：内层位移拉伸 ≥ 1.4 倍处才是环带模糊区 */
+  var MAX_MAP_PX = 140000;      /* 单张贴图最多像素数，超出则降采样（由 feImage 拉伸回元素尺寸） */
+
+  var SHELL_SEL = '.iw-pf-card, .ios-widget--photo-square, .ios-widget--photo-circle, .ios-widget--clock, .ios-widget--messages, .ios-dock, .desk-edit-widget';
+  /* 每个预设的光学参数（与 hyalite DEFAULTS 同一套量纲）：
+       bevel 斜边（折射带）宽度 px · thickness 玻璃厚度 px · slope 位移衰减斜率上限（>1 折叠出液态感）
+       shape 斜边截面（squircle 是 Apple 玻璃的截面）· blur 中心霜化 px · dispersion 色散 px
+       shade 边缘压暗强度 · rim 边缘受光强度 · edgeW 光影带宽度 px · sat 边缘环带饱和修正
+       edge 外缘 CSS 亮线强度 · light 光向（度，0=正上方，顺时针为正）· smooth 两遍位移消锯齿模糊 px */
+  var KINDS = {
+    'liquid-glass': {
+      bevel: 32, bevelRatio: 0.22, minBevel: 14, thickRatio: 1.6, slope: 2.7, shape: 'squircle',
+      blur: 1, dispersion: 1.4, shade: 0.46, rim: 1.76, edgeW: 8, sat: 0.86, edge: 0.44,
+      light: -140, smooth: 1
+    },
+    'translucent-crimson': {
+      bevel: 32, bevelRatio: 0.22, minBevel: 14, thickRatio: 1.6, slope: 2.7, shape: 'squircle',
+      blur: 1, dispersion: 1.4, shade: 0.5, rim: 1.9, edgeW: 8, sat: 0.86, edge: 0.5,
+      light: -140, smooth: 1
+    }
+  };
+  var active = '';
+  var raf = 0;
+  var updating = false;
+  var obsDesk = null;
+  var fxHost = null;
+  var fxSeq = 0;
+  var filterCache = {};   /* filterKey → { id, el, mapKey } */
+  var mapCache = {};      /* mapKey → { url, maxd, inner, split, twoPass, bevel } */
+
+  function deskEl() { return document.getElementById('desktop'); }
+
+  /* ---------- 主题识别（带缓存）· 监视 · 清理 ----------
+     customCss 里装着整份预设 CSS（上百 KB），每次更新都 store.get 会整包 JSON.parse；
+     只在主题真正变化时（head 样式变动 / 预设按钮点击 / 外部稳定器调用）才重读。 */
+  var kindMemo = null;
+  function readKind() {
+    try {
+      var app = (typeof store !== 'undefined' && store.get) ? (store.get('sv_appearance', {}) || {}) : {};
+      var text = typeof app.customCss === 'string' ? app.customCss : '';
+      var m = text.match(/@sv-theme-preset:([\w-]+)/);
+      if (m) return KINDS[m[1]] ? m[1] : '';
+      if (window.__svThemeExtras && window.__svThemeExtras.detect) {
+        var d = window.__svThemeExtras.detect(text);
+        if (d && KINDS[d]) return d;
+      }
+    } catch (e) {}
+    return '';
+  }
+  function getKind(force) {
+    if (force || kindMemo === null) kindMemo = readKind();
+    return kindMemo;
+  }
+
+  /* 手势 / 切屏过渡进行中：v50 跟手拖拽（v50-dragging）、v50 回弹（v50-settling）、
+     v51 双页衔接（v51-anim + .v51-ghost）。
+     这段时间里只发生了 transform 位移，不是几何变化；绝不逐帧测量或改写壁纸副本，
+     否则滤镜层每一帧都会重新栅格化（切屏卡顿 + 组件闪烁的根源）。 */
+  function inMotion() {
+    var d = deskEl();
+    if (!d) return false;
+    var g = d.querySelector('.app-grid');
+    if (g && g.classList && (g.classList.contains('v50-dragging') || g.classList.contains('v50-settling') || g.classList.contains('v51-anim'))) return true;
+    return !!d.querySelector(':scope > .v51-ghost');
+  }
+  /* 切屏提交瞬间 grid 还在平移：取平移量把壳体坐标还原成静止坐标，壁纸副本才对得上 */
+  function gridShiftX() {
+    var d = deskEl();
+    var g = d ? d.querySelector('.app-grid') : null;
+    if (!g) return 0;
+    var tr = '';
+    try { tr = getComputedStyle(g).transform; } catch (e) {}
+    if (!tr || tr === 'none') return 0;
+    var m = tr.match(/^matrix\(([^)]+)\)$/);
+    if (m) { var p = m[1].split(','); return parseFloat(p[4]) || 0; }
+    var m3 = tr.match(/^matrix3d\(([^)]+)\)$/);
+    if (m3) { var q = m3[1].split(','); return parseFloat(q[12]) || 0; }
+    return 0;
+  }
+
+  function isShellClass(t) {
+    if (!t || !t.classList) return false;
+    var c = t.classList;
+    return c.contains('ios-widget') || c.contains('iw-pf-card') || c.contains('ios-dock') || c.contains('desk-edit-widget');
+  }
+
+  function watchDesk(on) {
+    if (on) {
+      if (obsDesk || typeof MutationObserver === 'undefined') return;
+      obsDesk = new MutationObserver(function (muts) {
+        if (updating) return;
+        var need = false, commit = false;
+        for (var i = 0; i < muts.length; i++) {
+          var m = muts[i], t = m.target;
+          if (t && t.nodeType === 1) {
+            if (t.closest && t.closest('.sv-lens, .v51-ghost')) continue;
+            if (m.type === 'attributes') {
+              var an = m.attributeName;
+              /* 拖拽 / 过渡只改 .app-grid 的 class（v50-dragging 等）与 transform：与透镜无关 */
+              if (t.classList && t.classList.contains('app-grid')) continue;
+              if (an === 'style') {
+                /* 行内样式只对玻璃壳体本身（方卡换图等）有意义，其余 text/style 抖动一概忽略 */
+                if (isShellClass(t)) need = true;
+                continue;
+              }
+              /* 切屏提交：只有组件级显隐切换才需要同帧补齐透镜（角标 hidden / 图标 class 噪声忽略） */
+              if (an === 'hidden') {
+                if (t.classList && (t.classList.contains('ios-widget') || t.classList.contains('ios-dock') || t.classList.contains('iw-pf-card') || t.classList.contains('desk-edit-widget'))) {
+                  need = true; commit = true;
+                }
+                continue;
+              }
+              if (an === 'class') {
+                if (isShellClass(t)) need = true;
+                continue;
+              }
+              continue;
+            }
+            /* childList：只认组件容器内部的结构变化，顶层图标 / 角标 / 文本节点增删不触发重算 */
+            if (t.closest && t.closest('.ios-widget, .iw-pf-card, .ios-dock, .desk-edit-widget')) need = true;
+            else if (t.classList && (t.classList.contains('app-grid') || t.id === 'desktop')) need = true;
+            continue;
+          }
+          need = true;
+        }
+        if (!need) return;
+        if (commit) runNow(); else schedule();
+      });
+      var d = deskEl();
+      if (d) obsDesk.observe(d, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'data-page', 'hidden'] });
+    } else if (obsDesk) {
+      obsDesk.disconnect();
+      obsDesk = null;
+    }
+  }
+
+  function clearLenses() {
+    var d = deskEl();
+    if (!d) return;
+    var ls = d.querySelectorAll('.sv-lens');
+    for (var i = 0; i < ls.length; i++) {
+      if (ls[i].parentNode) ls[i].parentNode.removeChild(ls[i]);
+    }
+    var marked = d.querySelectorAll('.sv-has-lens, .sv-lc');
+    for (var j = 0; j < marked.length; j++) marked[j].classList.remove('sv-has-lens', 'sv-lc');
+    var cached = d.querySelectorAll(SHELL_SEL);
+    for (var k = 0; k < cached.length; k++) {
+      try { delete cached[k].__svLens; cached[k].__svN = -1; } catch (e) {}
+    }
+  }
+
+  /* ---------- 数学：圆角矩形 SDF / 斜边截面 / 菲涅尔 / 折射剖面 ---------- */
+
+  /* 圆角矩形有向距离场（内部为负），r = [左上, 右上, 右下, 左下] 各自的圆角半径 */
+  function makeSDF(W, H, r) {
+    var cx = W / 2, cy = H / 2;
+    return function (x, y) {
+      var dx = x - cx, dy = y - cy;
+      var R = dx < 0 ? (dy < 0 ? r[0] : r[3]) : (dy < 0 ? r[1] : r[2]);
+      var qx = Math.abs(dx) - (W / 2 - R), qy = Math.abs(dy) - (H / 2 - R);
+      var ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+      return Math.min(Math.max(qx, qy), 0) + Math.hypot(ox, oy) - R;
+    };
+  }
+  /* 斜边截面高度 H(t)：t=0 在外缘（最低），t=1 在斜边与玻璃板相接的内缘 */
+  function Hc(t) { var q = 1 - t; return Math.sqrt(Math.max(0, 1 - q * q)); }          /* 四分之一圆 */
+  function Hs(t) { var q = 1 - t; return Math.pow(Math.max(0, 1 - q * q * q * q), 0.25); } /* 超椭圆（Apple 玻璃截面） */
+  function heightFn(shape) {
+    if (shape !== 'lip') return shape === 'squircle' ? Hs : Hc;
+    return function (t) { return Hc(t) + LIP * Math.pow(Math.sin(Math.PI * t), 2) * Math.cos(Math.PI * t); };
+  }
+  /* 菲涅尔反射率（非偏振平均）：掠射趋近 1，正入射 0.04 */
+  function fresnel(a) {
+    a = Math.abs(a);
+    var st = Math.sin(a) / N_GLASS;
+    if (st >= 1) return 1;
+    if (a < 1e-4) return 0.04;
+    var b = Math.asin(st);
+    var rs = Math.sin(a - b) / Math.sin(a + b), rp = Math.tan(a - b) / Math.tan(a + b);
+    return Math.min(1, (rs * rs + rp * rp) / 2);
+  }
+  /* 斯涅尔折射剖面：厚度 T0 的玻璃板上覆一条宽高均为 B 的斜边，垂直视线折射后穿过剩余玻璃的横向偏移 */
+  function profile(d, B, T0, H) {
+    var x = Math.min(1, Math.max(0, d / B)), e = 1e-3;
+    var x1 = Math.min(1, x + e), x0 = Math.max(0, x - e);
+    var alpha = Math.atan((H(x1) - H(x0)) / (x1 - x0));
+    var beta = Math.sign(alpha) * Math.asin(Math.min(1, Math.sin(Math.abs(alpha)) / N_GLASS));
+    return { disp: (T0 + B * Hc(x)) * Math.tan(alpha - beta), alpha: alpha };
+  }
+  /* 光向：0° = 正上方，顺时针为正（屏幕 y 向下） */
+  function lightOf(deg) { var a = deg * Math.PI / 180; return [Math.sin(a), -Math.cos(a)]; }
+
+  /* ---------- 位移贴图（外场 + 可选的两遍内场） ---------- */
+  function buildMap(W, H, radii, o) {
+    var B = Math.max(1, Math.min(o.bevel, Math.floor(Math.min(W, H) / 2) - 1));
+    var Hf = heightFn(o.shape);
+    /* 位移表从斜边内缘向外建，带斜率上限：slope>1 时位移场折叠（同一背景在窄边里出现两次） */
+    var STEP = 0.25, N = Math.ceil(B / STEP);
+    var tab = new Float64Array(N + 1);
+    tab[N] = 0;
+    for (var i = N - 1; i >= 0; i--) {
+      tab[i] = Math.min(profile(i * STEP, B, o.thickness, Hf).disp, tab[i + 1] + o.slope * STEP);
+    }
+    var MAXD = 1e-6, ti;
+    for (ti = 0; ti <= N; ti++) MAXD = Math.max(MAXD, Math.abs(tab[ti]));
+    var lerp = function (t, d) {
+      var f = Math.min(N - 1e-6, Math.max(0, d) / STEP), i2 = Math.floor(f), u = f - i2;
+      return t[i2] * (1 - u) + t[i2 + 1] * u;
+    };
+    var mAt = function (d) { return lerp(tab, d); };
+
+    /* 带符号的边缘剖面（写进 B 通道）：>128 叠加受光，<128 乘法压暗 */
+    var edge = new Float64Array(N + 1);
+    for (var j = 0; j <= N; j++) {
+      var d2 = j * STEP, p = profile(d2, B, o.thickness, Hf);
+      /* 焦散：屏幕点在深度 d 处取样 d + m(d)，ds/dd = 1 + m' < 1 → 背景被放大、能量摊薄 */
+      var gain = Math.max(0.02, 1 + (tab[Math.min(N, j + 1)] - tab[j]) / STEP);
+      var gainS = Math.pow(gain, 1 / 2.2);   /* 滤镜链按 sRGB 插值，线性光比值要先重新编码 */
+      var win = Math.exp(-2.5 * d2 / o.edgeW); /* 光影带按绝对像素衰减，不随斜边缩放 */
+      var tt = Math.max(0, Math.sin(p.alpha)); /* 只有朝外的斜面才受光 */
+      edge[j] = ((fresnel(p.alpha) * o.rim * GLOW + Math.pow(tt, SHARP) * o.rim) -
+                 ((1 - gainS) * o.shade + fresnel(p.alpha) * o.shade * ABSORB)) * win;
+    }
+    var eAt = function (d) { return lerp(edge, d); };
+
+    /* 两遍位移（slope<=1 时位移场可逆）：把最近邻采样的台阶拆成两次等倍拉伸，中间夹一层环带模糊 */
+    var twoPass = o.slope <= 1;
+    var sMax = 0;
+    for (var a = 0; a < N; a++) sMax = Math.max(sMax, (tab[a] - tab[a + 1]) / STEP);
+    var split = twoPass && sMax > 1e-6 ? (1 - Math.sqrt(1 - sMax)) / sMax : 0.5;
+    var tab1 = new Float64Array(N + 1);
+    if (twoPass) {
+      for (var j2 = 0; j2 <= N; j2++) {
+        var y2 = j2 * STEP, lo = 0, hi = y2 <= split * MAXD ? 0 : B;
+        for (var it = 0; it < 24 && hi > lo; it++) {
+          var mid = (lo + hi) / 2;
+          if (mid + split * mAt(mid) < y2) lo = mid; else hi = mid;
+        }
+        tab1[j2] = (1 - split) * mAt(hi);
+      }
+    }
+    var MAXD1 = Math.max(tab1[0], 1e-6);
+    var m1At = function (d) { return lerp(tab1, d); };
+    var wAt = function (d) {
+      var i3 = Math.floor(Math.min(N - 1e-6, Math.max(0, d) / STEP));
+      return Math.min(1, (tab1[i3] - tab1[i3 + 1]) / STEP / AA_SLOPE);
+    };
+
+    var sdf = makeSDF(W, H, radii);
+    /* 方向场取自「半径加大 bevel」的圆角矩形并按短边一半封顶，否则圆角处法线突变会出现棱线 */
+    var cap = Math.min(W, H) / 2 - 0.5;
+    var sdfDir = makeSDF(W, H, radii.map(function (R) { return Math.min(R + B, cap); }));
+    var k = Math.min(1, Math.sqrt(MAX_MAP_PX / (W * H)));
+    var MW = Math.max(2, Math.round(W * k)), MH = Math.max(2, Math.round(H * k));
+    var cvs = document.createElement('canvas');
+    cvs.width = MW; cvs.height = MH;
+    var ctx = cvs.getContext('2d');
+    var img = ctx.createImageData(MW, MH), dd = img.data;
+    var img1 = ctx.createImageData(MW, MH), d1 = img1.data;
+    var e = 0.5, L = lightOf(o.light);
+    var m = 0, m1 = 0, w = 0, ee = 0;
+    var put = function (x, y, ux, uy, lit) {
+      var idx = (y * MW + x) * 4;
+      dd[idx] = Math.round(128 + ux * m / MAXD * 127);
+      dd[idx + 1] = Math.round(128 + uy * m / MAXD * 127);
+      dd[idx + 2] = Math.max(0, Math.min(255, Math.round(128 + lit * 127)));   /* 带符号：128 为中性 */
+      dd[idx + 3] = 255;
+      d1[idx] = Math.round(128 + ux * m1 / MAXD1 * 127);
+      d1[idx + 1] = Math.round(128 + uy * m1 / MAXD1 * 127);
+      d1[idx + 2] = Math.round(255 * w);
+      d1[idx + 3] = 255;
+    };
+    /* 受光按光向偏置（迎光侧更亮），压暗是几何造成的，四周一致 */
+    var litOf = function (gx, gy) {
+      if (ee <= 0) return ee;
+      var f = gx * L[0] + gy * L[1];
+      return ee * (Math.max(0, f) * 0.78 + Math.max(0, -f) * 0.30);
+    };
+    var sym = radii[0] === radii[1] && radii[1] === radii[2] && radii[2] === radii[3];
+    var XN = sym ? Math.ceil(MW / 2) : MW, YN = sym ? Math.ceil(MH / 2) : MH;
+    for (var y = 0; y < YN; y++) for (var x = 0; x < XN; x++) {
+      var px = (x + 0.5) / k, py = (y + 0.5) / k;
+      var depth = -sdf(px, py);
+      var gx = 0, gy = 0;
+      m = 0; m1 = 0; w = 0; ee = 0;
+      if (depth < B) {
+        var dpt = Math.max(0, depth);
+        m = mAt(dpt); m1 = twoPass ? m1At(dpt) : 0; w = twoPass ? wAt(dpt) : 0; ee = eAt(dpt);
+        gx = (sdfDir(px + e, py) - sdfDir(px - e, py)) / (2 * e);
+        gy = (sdfDir(px, py + e) - sdfDir(px, py - e)) / (2 * e);
+        var gl = Math.hypot(gx, gy) || 1; gx /= gl; gy /= gl;   /* 外法线 */
+      }
+      put(x, y, -gx, -gy, litOf(gx, gy));                        /* 向内取样 → 边缘放大背景 */
+      if (sym) {
+        var mx = MW - 1 - x, my = MH - 1 - y;
+        if (mx !== x) put(mx, y, gx, -gy, litOf(-gx, gy));
+        if (my !== y) put(x, my, -gx, gy, litOf(gx, -gy));
+        if (mx !== x && my !== y) put(mx, my, gx, gy, litOf(-gx, -gy));
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    var url = cvs.toDataURL('image/png');
+    var url1 = '';
+    if (twoPass) { ctx.putImageData(img1, 0, 0); url1 = cvs.toDataURL('image/png'); }
+    return { url: url, maxd: MAXD, inner: { url: url1, maxd: MAXD1 }, split: split, twoPass: twoPass, bevel: B };
+  }
+
+  /* ---------- 滤镜：贴图 → 模糊 → [两遍位移] → 色散位移 → 边缘压暗 → 环带饱和 → 边缘受光 ---------- */
+  function prim(name, attrs) {
+    var el = document.createElementNS(SVGNS, name);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  var ONLY = {
+    R: '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0',
+    G: '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0',
+    B: '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0'
+  };
+  function svgImage(url, result) {
+    var img = prim('feImage', { preserveAspectRatio: 'none', result: result });
+    img.setAttribute('href', url);
+    img.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url);
+    return img;
+  }
+  function ensureFxHost() {
+    if (fxHost) return fxHost;
+    fxHost = document.createElementNS(SVGNS, 'svg');
+    fxHost.setAttribute('id', 'sv-hyalite-fx-defs');
+    fxHost.setAttribute('width', '0');
+    fxHost.setAttribute('height', '0');
+    fxHost.setAttribute('aria-hidden', 'true');
+    fxHost.style.cssText = 'position:absolute!important;width:0!important;height:0!important;overflow:hidden!important;pointer-events:none!important;';
+    document.body.appendChild(fxHost);
+    return fxHost;
+  }
+  function buildFilter(id, map, o) {
+    var f = prim('filter', {
+      id: id, filterUnits: 'objectBoundingBox', primitiveUnits: 'userSpaceOnUse',
+      x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB'
+    });
+    f.appendChild(svgImage(map.url, 'map'));
+    var S = 2 * map.maxd;
+    f.appendChild(prim('feGaussianBlur', { in: 'SourceGraphic', stdDeviation: o.blur, result: 'softA' }));
+    /* 滤镜只拿到元素盒内的画面，模糊会把最外几行淡成半透明；先把 alpha 钉回 1，
+       后面的三通道色散求和才按不透明像素展开（否则边缘会出现白线） */
+    f.appendChild(prim('feColorMatrix', { in: 'softA', type: 'matrix',
+      values: '1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 0 1', result: 'soft' }));
+    var src = 'soft', scale = S;
+    if (map.twoPass && o.smooth > 0) {
+      f.appendChild(svgImage(map.inner.url, 'inner'));
+      f.appendChild(prim('feDisplacementMap', { in: 'soft', in2: 'inner', scale: (2 * map.inner.maxd).toFixed(2),
+        xChannelSelector: 'R', yChannelSelector: 'G', result: 'bent' }));
+      f.appendChild(prim('feGaussianBlur', { in: 'bent', stdDeviation: o.smooth, result: 'bentSoft' }));
+      f.appendChild(prim('feColorMatrix', { in: 'inner', type: 'matrix',
+        values: '0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0', result: 'ring' }));
+      var inv = prim('feComponentTransfer', { in: 'ring', result: 'ringInv' });
+      inv.appendChild(prim('feFuncA', { type: 'table', tableValues: '1 0' }));
+      f.appendChild(inv);
+      f.appendChild(prim('feComposite', { in: 'bentSoft', in2: 'ring', operator: 'in', result: 'ringIn' }));
+      f.appendChild(prim('feComposite', { in: 'bent', in2: 'ringInv', operator: 'in', result: 'ringOut' }));
+      f.appendChild(prim('feComposite', { in: 'ringIn', in2: 'ringOut', operator: 'arithmetic',
+        k1: 0, k2: 1, k3: 1, k4: 0, result: 'mid' }));
+      src = 'mid'; scale = S * map.split;
+    }
+    /* 色散是固定像素数（玻璃的材料常数），不随透镜强度缩放：scale 差 2·dispersion 即分离 dispersion 像素 */
+    if (o.dispersion > 0) {
+      var d2 = 2 * o.dispersion;
+      var scales = { R: scale - d2, G: scale, B: scale + d2 };
+      var chs = ['R', 'G', 'B'];
+      for (var ci = 0; ci < 3; ci++) {
+        var ch = chs[ci];
+        f.appendChild(prim('feDisplacementMap', { in: src, in2: 'map', scale: scales[ch].toFixed(2),
+          xChannelSelector: 'R', yChannelSelector: 'G', result: 'd' + ch }));
+        f.appendChild(prim('feColorMatrix', { in: 'd' + ch, type: 'matrix', values: ONLY[ch], result: 'c' + ch }));
+      }
+      f.appendChild(prim('feComposite', { in: 'cR', in2: 'cG', operator: 'arithmetic',
+        k1: 0, k2: 1, k3: 1, k4: 0, result: 'cRG' }));
+      f.appendChild(prim('feComposite', { in: 'cRG', in2: 'cB', operator: 'arithmetic',
+        k1: 0, k2: 1, k3: 1, k4: 0, result: 'glass' }));
+    } else {
+      f.appendChild(prim('feDisplacementMap', { in: src, in2: 'map', scale: scale.toFixed(2),
+        xChannelSelector: 'R', yChannelSelector: 'G', result: 'glass' }));
+    }
+    /* 边缘剖面在贴图 B 通道里，以 128 为中性：低于中性的用 multiply 压暗（减法会把暗背景压成负值） */
+    f.appendChild(prim('feColorMatrix', { in: 'map', type: 'matrix',
+      values: '0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 0 1', result: 'edgeRGB' }));
+    var sh = prim('feComponentTransfer', { in: 'edgeRGB', result: 'shadeLayer' });
+    var shCh = ['R', 'G', 'B'];
+    for (var si = 0; si < 3; si++) sh.appendChild(prim('feFunc' + shCh[si], { type: 'table', tableValues: '0 1 1' }));
+    f.appendChild(sh);
+    f.appendChild(prim('feBlend', { in: 'glass', in2: 'shadeLayer', mode: 'multiply', result: 'shaded' }));
+    var base = 'shaded';
+    /* 饱和修正只作用在斜边环带内（中心位移为 0，|R−½|+|G−½| 就是环带掩膜） */
+    if (o.sat !== 1) {
+      var rows = [['R', '1 0 0 0 0'], ['G', '0 1 0 0 0']];
+      for (var ri = 0; ri < 2; ri++) {
+        var rc = rows[ri][0];
+        f.appendChild(prim('feColorMatrix', { in: 'map', type: 'matrix',
+          values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  ' + rows[ri][1], result: 'rg' + rc }));
+        var tf = prim('feComponentTransfer', { in: 'rg' + rc, result: 'ring' + rc });
+        tf.appendChild(prim('feFuncA', { type: 'table', tableValues: '1 0 1' }));
+        f.appendChild(tf);
+      }
+      f.appendChild(prim('feComposite', { in: 'ringR', in2: 'ringG', operator: 'arithmetic',
+        k1: 0, k2: 1, k3: 1, k4: 0, result: 'ring' }));
+      f.appendChild(prim('feColorMatrix', { in: 'shaded', type: 'saturate', values: o.sat, result: 'satd' }));
+      var sinv = prim('feComponentTransfer', { in: 'ring', result: 'ringInv' });
+      sinv.appendChild(prim('feFuncA', { type: 'table', tableValues: '1 0' }));
+      f.appendChild(sinv);
+      f.appendChild(prim('feComposite', { in: 'satd', in2: 'ring', operator: 'in', result: 'satIn' }));
+      f.appendChild(prim('feComposite', { in: 'shaded', in2: 'ringInv', operator: 'in', result: 'satOut' }));
+      f.appendChild(prim('feComposite', { in: 'satIn', in2: 'satOut', operator: 'arithmetic',
+        k1: 0, k2: 1, k3: 1, k4: 0, result: 'glassSat' }));
+      base = 'glassSat';
+    }
+    /* 高于中性的部分是玻璃送回来的光，叠加在压暗层之上 */
+    f.appendChild(prim('feColorMatrix', { in: 'map', type: 'matrix',
+      values: '0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 1 0 0', result: 'litA' }));
+    var lt = prim('feComponentTransfer', { in: 'litA', result: 'litHalf' });
+    lt.appendChild(prim('feFuncA', { type: 'table', tableValues: '0 0 1' }));
+    f.appendChild(lt);
+    f.appendChild(prim('feComposite', { in: 'litHalf', in2: base, operator: 'over' }));
+    return f;
+  }
+
+  /* 外缘那圈亮线/暗细线用 CSS 内阴影画在 ::after 上（不经过滤镜，保持像素级锐利） */
+  function edgeShadow(o) {
+    var a = o.edge;
+    if (!(a > 0)) return 'none';
+    var rad = o.light * Math.PI / 180;
+    var dx = Math.sin(rad).toFixed(2), dy = (-Math.cos(rad)).toFixed(2);
+    return [
+      'inset 0 0 0 .5px rgba(255,255,255,' + (0.72 * a).toFixed(3) + ')',
+      'inset ' + dx + 'px ' + dy + 'px 0 .5px rgba(255,255,255,' + (0.55 * a).toFixed(3) + ')',
+      'inset 0 0 0 1.5px rgba(0,0,0,' + (0.16 * a).toFixed(3) + ')',
+      'inset 0 0 6px 2px rgba(255,255,255,' + (0.07 * a).toFixed(3) + ')'
+    ].join(',');
+  }
+
+  /* 圆角半径（px）：支持 "16px" / "50%" / "16px 20px"（椭圆取水平值），百分比按短边换算；
+     相邻角放不下时按 CSS 叠加规则乘同一个缩放系数 */
+  function radiiOf(el, W, H) {
+    var cs;
+    try { cs = getComputedStyle(el); } catch (e) { return [0, 0, 0, 0]; }
+    var one = function (v) {
+      var t = String(v).trim().split(/\s+/)[0] || '0';
+      var n = parseFloat(t);
+      if (!isFinite(n)) return 0;
+      return Math.max(0, t.indexOf('%') >= 0 ? n / 100 * Math.min(W, H) : n);
+    };
+    var r = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(one);
+    var f = 1, pairs = [[W, r[0] + r[1]], [H, r[1] + r[2]], [W, r[2] + r[3]], [H, r[3] + r[0]]];
+    for (var i = 0; i < 4; i++) if (pairs[i][1] > pairs[i][0]) f = Math.min(f, pairs[i][0] / pairs[i][1]);
+    return f < 1 ? r.map(function (v) { return v * f; }) : r;
+  }
+
+  /* ---------- 缓存：一张贴图可被多个滤镜复用；按元素几何（尺寸+圆角+光学参数）取用 ---------- */
+  /* 几何随元素缩放、光学不缩放：斜边宽度取短边的 22%（14~32px），玻璃厚度固定为斜边的 1.6 倍
+     （与 hyalite 默认 37/59 的比例一致），这样 Dock 这类细长条与大方卡都是同一套玻璃质感 */
+  function specFor(W, H, spec) {
+    var s = {};
+    for (var k in spec) s[k] = spec[k];
+    var bv = Math.round(Math.min(W, H) * (spec.bevelRatio || 0.22));
+    s.bevel = Math.max(spec.minBevel || 14, Math.min(spec.bevel, bv));
+    s.thickness = Math.round(s.bevel * (spec.thickRatio || 1.6));
+    return s;
+  }
+  function ensureFilter(W, H, radii, spec) {
+    var o = specFor(W, H, spec);
+    var br = radii.map(function (r) { return +r.toFixed(2); });
+    var mapKey = [W, H, br.join(','), o.bevel, o.thickness, o.slope, o.shape, o.shade, o.rim, o.edgeW, o.light].join('|');
+    var map = mapCache[mapKey];
+    if (!map) { map = buildMap(W, H, br, o); mapCache[mapKey] = map; }
+    var fKey = [mapKey, o.blur, o.dispersion, o.smooth, o.sat].join('|');
+    var rec = filterCache[fKey];
+    if (!rec) {
+      var id = 'svhy-' + (++fxSeq);
+      var fEl = buildFilter(id, map, o);
+      ensureFxHost().appendChild(fEl);
+      rec = { id: id, el: fEl, mapKey: mapKey, edge: edgeShadow(o) };
+      filterCache[fKey] = rec;
+    }
+    return rec;
+  }
+
+  function pruneCaches(liveIds) {
+    var k, rec;
+    for (k in filterCache) {
+      rec = filterCache[k];
+      if (!liveIds[rec.id]) {
+        if (rec.el && rec.el.parentNode) rec.el.parentNode.removeChild(rec.el);
+        delete filterCache[k];
+      }
+    }
+    var usedMaps = {};
+    for (k in filterCache) usedMaps[filterCache[k].mapKey] = 1;
+    for (k in mapCache) if (!usedMaps[k]) delete mapCache[k];
+  }
+
+  var STATS = { updates: 0, urgent: 0, writes: 0, filters: 0, lastMs: 0 };
+  window.__svLensStats = STATS;
+
+  /* ---------- 透镜更新：按壳体 diff、静止时才测量与写入 ---------- */
+  function update(opts) {
+    raf = 0;
+    opts = opts || {};
+    var t0 = (window.performance && performance.now) ? performance.now() : 0;
+    var d = deskEl();
+    if (!d) return;
+    var kind = getKind(opts.forceKind);
+    if (kind !== active) {
+      active = kind;
+      if (!kind) {
+        watchDesk(false);
+        clearLenses();
+        pruneCaches({});
+        d.classList.remove('sv-glass-lens-on', 'sv-glass-lens-liquid', 'sv-glass-lens-translucent');
+        return;
+      }
+    }
+    d.classList.toggle('sv-glass-lens-on', !!kind);
+    d.classList.toggle('sv-glass-lens-liquid', kind === 'liquid-glass');
+    d.classList.toggle('sv-glass-lens-translucent', kind === 'translucent-crimson');
+    if (!kind) { watchDesk(false); return; }
+    watchDesk(true);
+    /* 手势 / 切屏过渡进行中：保持现状，过渡结束由 transitionend + 兜底定时器收敛 */
+    if (!opts.urgent && inMotion()) { deferConverge(140); return; }
+    var wall = d.querySelector('.wallpaper');
+    if (!wall) return;
+    var wr = wall.getBoundingClientRect();
+    if (wr.width < 2 || wr.height < 2) return;
+    var wcs = getComputedStyle(wall);
+    var bgImage = wcs.backgroundImage || 'none';
+    var bgColor = wcs.backgroundColor || 'transparent';
+    var bgKey = [bgImage, bgColor, wcs.backgroundSize, wcs.backgroundPosition, wcs.backgroundRepeat].join('|');
+    var spec = KINDS[kind];
+    var list = d.querySelectorAll(SHELL_SEL);
+    var kept = 0, writes = 0;
+    var liveIds = {};
+    var sx = gridShiftX();
+    var wpx = Math.round(wr.width), hpx = Math.round(wr.height);
+    updating = true;
+    try {
+      for (var i = 0; i < list.length; i++) {
+        var shell = list[i];
+        if (shell.closest && shell.closest('.v51-ghost')) continue;
+        var r = shell.getBoundingClientRect();
+        if (r.width < 12 || r.height < 12) continue;
+        if (r.bottom < wr.top || r.top > wr.bottom) continue;
+        var W = Math.round(shell.clientWidth || r.width);
+        var H = Math.round(shell.clientHeight || r.height);
+        if (W < 12 || H < 12) continue;
+        var lens = shell.__svLens;
+        var fresh = false;
+        if (!lens || lens.parentNode !== shell) {
+          lens = null;
+          for (var c = shell.firstElementChild; c; c = c.nextElementSibling) {
+            if (c.classList && c.classList.contains('sv-lens')) { lens = c; break; }
+          }
+          if (!lens) {
+            /* 壳体里最底层插一层透镜：.sv-lens（圆角裁剪）> .sv-lens-bg（滤镜宿主，与壳体等大）
+               > .sv-lens-wp（与壁纸原位对齐的壁纸副本）；上方内容保持 z-index:1，文字压在透镜之上 */
+            lens = document.createElement('div');
+            lens.className = 'sv-lens';
+            lens.setAttribute('aria-hidden', 'true');
+            var lbg = document.createElement('div');
+            lbg.className = 'sv-lens-bg';
+            var wp0 = document.createElement('div');
+            wp0.className = 'sv-lens-wp';
+            lbg.appendChild(wp0);
+            lens.appendChild(lbg);
+            shell.insertBefore(lens, shell.firstChild);
+            fresh = true;
+          }
+          shell.__svLens = lens;
+          shell.__svN = -1;
+        }
+        if (!shell.classList.contains('sv-has-lens')) shell.classList.add('sv-has-lens');
+        var lb = lens.firstElementChild;
+        var wpEl = lb ? lb.firstElementChild : null;
+        if (!lb || !wpEl || !wpEl.classList || !wpEl.classList.contains('sv-lens-wp')) continue;
+
+        /* 圆角只在尺寸变化时重读：getComputedStyle 会强制样式刷新，不能每次全量跑 */
+        var szKey = W + 'x' + H;
+        if (shell.__svSize !== szKey) {
+          shell.__svSize = szKey;
+          shell.__svRadii = radiiOf(shell, W, H);
+        }
+        var rec = ensureFilter(W, H, shell.__svRadii, spec);
+        kept++;
+        liveIds[rec.id] = 1;
+        if (lb.__svFid !== rec.id) {
+          lb.__svFid = rec.id;
+          lb.style.filter = 'url(#' + rec.id + ')';
+          writes++;
+          if (window.__svLensDebug) (STATS.log = STATS.log || []).push('filter ' + rec.id + ' ' + W + 'x' + H);
+        }
+        /* 壁纸副本：按静止坐标与壁纸原位对齐（1:1，不缩放），和壳体外的壁纸无缝衔接。
+           只有随 .app-grid 一起平移的壳体才需要扣掉切屏平移量；Dock 在 grid 之外，站着不动 */
+        var shx = (shell.closest && shell.closest('.app-grid')) ? sx : 0;
+        var left = Math.round(wr.left - (r.left - shx) - (shell.clientLeft || 0));
+        var top = Math.round(wr.top - r.top - (shell.clientTop || 0));
+        var geo = left + '|' + top + '|' + wpx + '|' + hpx;
+        if (wpEl.__svGeo !== geo || wpEl.__svBgKey !== bgKey) {
+          wpEl.__svGeo = geo;
+          wpEl.__svBgKey = bgKey;
+          wpEl.style.left = left + 'px';
+          wpEl.style.top = top + 'px';
+          wpEl.style.width = wpx + 'px';
+          wpEl.style.height = hpx + 'px';
+          wpEl.style.backgroundImage = bgImage;
+          wpEl.style.backgroundColor = bgColor;
+          wpEl.style.backgroundSize = wcs.backgroundSize;
+          wpEl.style.backgroundPosition = wcs.backgroundPosition;
+          wpEl.style.backgroundRepeat = wcs.backgroundRepeat;
+          writes++;
+          if (window.__svLensDebug) (STATS.log = STATS.log || []).push('wp ' + geo + ' ' + (fresh ? 'fresh' : 'upd') + ' ' + (shell.__svTag || (shell.__svTag = (shell.className || '').split(' ').slice(0, 2).join('.'))));
+        }
+        if (lens.__svEdge !== rec.edge) {
+          lens.__svEdge = rec.edge;
+          lens.style.setProperty('--sv-edge', rec.edge);
+        }
+        /* 非定位子节点抬高到透镜之上（position:relative + z-index:1）：只在子节点数变化时扫一遍 */
+        var n = shell.childElementCount;
+        if (fresh || shell.__svN !== n) {
+          shell.__svN = n;
+          for (var k = shell.firstElementChild; k; k = k.nextElementSibling) {
+            if (k === lens) continue;
+            if (!k.classList || k.classList.contains('sv-lc')) continue;
+            var pos = '';
+            try { pos = getComputedStyle(k).position; } catch (e2) {}
+            if (pos === 'static') k.classList.add('sv-lc');
+          }
+        }
+      }
+    } finally {
+      updating = false;
+      if (obsDesk) { try { obsDesk.takeRecords(); } catch (e3) {} }
+    }
+    if (kept > 0) {
+      /* 隐藏屏上的壳体同样保留其滤镜（只是这轮没重算）：否则每次切屏都会把别的屏的滤镜删掉重建 */
+      var allBg = d.querySelectorAll('.sv-lens-bg');
+      for (var b = 0; b < allBg.length; b++) if (allBg[b].__svFid) liveIds[allBg[b].__svFid] = 1;
+      pruneCaches(liveIds);
+    }
+    STATS.updates++;
+    if (opts.urgent) STATS.urgent++;
+    STATS.writes += writes;
+    STATS.lastMs = t0 ? +((window.performance && performance.now ? performance.now() : 0) - t0).toFixed(2) : 0;
+  }
+
+  var fallbackTimer = 0;
+  var convergeTimer = 0;
+  function clearTimers() {
+    if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = 0; }
+    if (convergeTimer) { clearTimeout(convergeTimer); convergeTimer = 0; }
+    if (raf) { try { cancelAnimationFrame(raf); } catch (e) {} raf = 0; }
+  }
+  /* 过渡结束后的兜底收敛：一次只等 140ms，仍在动就顺延，直到静止再更新一次 */
+  function deferConverge(delay) {
+    if (convergeTimer) return;
+    convergeTimer = setTimeout(function () {
+      convergeTimer = 0;
+      if (inMotion()) { deferConverge(140); return; }
+      update();
+    }, delay || 140);
+  }
+  /* 切屏提交：同一 JS 任务内同步补齐入场页透镜（早于本帧绘制，组件不会先裸后闪） */
+  function runNow() {
+    clearTimers();
+    update({ urgent: true });
+  }
+  function runScheduled(force) {
+    clearTimers();
+    if (force) kindMemo = null;
+    update(force ? { forceKind: true } : undefined);
+  }
+  function schedule() {
+    if (raf || fallbackTimer || convergeTimer) return;
+    if (inMotion()) { deferConverge(140); return; }
+    raf = requestAnimationFrame(function () { raf = 0; update(); });
+    fallbackTimer = setTimeout(function () {
+      fallbackTimer = 0;
+      if (raf) { try { cancelAnimationFrame(raf); } catch (e) {} raf = 0; }
+      update();
+    }, 90);
+  }
+
+  /* 预设 / 壁纸样式或配置变化 → 主题缓存失效并重布透镜（防抖，避免同一轮样式写入反复触发） */
+  function watchThemeStyles() {
+    if (typeof MutationObserver === 'undefined') return;
+    var head = document.head;
+    if (!head) return;
+    var pending = false;
+    var ob = new MutationObserver(function () {
+      if (pending) return;
+      pending = true;
+      setTimeout(function () { pending = false; kindMemo = null; schedule(); }, 120);
+    });
+    ob.observe(head, { childList: true, subtree: true, characterData: true });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { watchThemeStyles(); schedule(); }, { once: true });
+  } else {
+    watchThemeStyles();
+    schedule();
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#themePresetGrid .theme-preset, #themeResetBtn, #save_css, #saveTheme, #clear_wall, .iw-style-opt')) {
+      kindMemo = null;
+      schedule();
+      setTimeout(schedule, 140);
+      setTimeout(schedule, 460);
+      return;
+    }
+    if (t.closest('[data-goto-page], #desktopEditBtn, .app-icon, .ios-widget')) {
+      schedule();
+      setTimeout(schedule, 140);
+      setTimeout(schedule, 460);
+    }
+  }, true);
+  document.addEventListener('transitionend', function (e) {
+    if (e.target && e.target.closest && e.target.closest('#desktop')) schedule();
+  }, true);
+
+  window.addEventListener('resize', schedule);
+  window.addEventListener('orientationchange', function () { setTimeout(schedule, 120); });
+  window.addEventListener('load', function () { setTimeout(schedule, 120); setTimeout(schedule, 500); });
+  window.addEventListener('focus', schedule);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(); });
+  (window.__svStabilizers = window.__svStabilizers || []).push({
+    id: 'desktop-glass-lens-v55',
+    fn: function () { kindMemo = null; runScheduled(true); }
+  });
+})();
+</script>
+
+<script id="desktop-style-liquid-v56">
+/* ============================================================
+   Spider-Verse · 桌面风格三选一：电镀 / 透明 / 液态玻璃 v56
+   ------------------------------------------------------------
+   · 桌面编辑面板「桌面风格」由两选扩为三选：
+       电镀    → data-wstyle="chrome"（金属拉丝面板）
+       透明    → data-wstyle="glass"（通透玻璃）
+       液态玻璃 → 应用「液体玻璃」外观预设（全透明壳体 + 折射透镜）
+   · 选液态玻璃时记住此前使用的非液体预设，改回电镀 / 透明时恢复；
+     此前是色板模式（未套预设）则回到默认「黑版 · 深墨」色板。
+   · 面板每次打开按真实状态高亮：液体预设（含黑红液体玻璃）高亮
+     「液态玻璃」，其余按 body[data-wstyle] 高亮电镀 / 透明。
+   可整层回滚：删除 id 为 desktop-style-liquid-v56 的 script 标签。
+   ============================================================ */
+(function () {
+  'use strict';
+  var STYLE_ID = 'desktop-style-liquid-v56-style';
+  var css = `
+.iw-style-row { gap: 6px !important; }
+.iw-style-row .iw-style-opt {
+  min-width: 0; padding: 10px 4px !important;
+  font-size: 11.5px !important; letter-spacing: .02em !important; white-space: nowrap;
+}
+.iw-style-opt[data-style="liquid"] i {
+  background:
+    radial-gradient(120% 90% at 18% 8%, rgba(255,255,255,.78) 0%, rgba(255,255,255,0) 44%),
+    linear-gradient(150deg, color-mix(in srgb, var(--pal-1) 17%, transparent) 0%, color-mix(in srgb, var(--pal-1) 6%, transparent) 52%, color-mix(in srgb, var(--pal-1) 16%, transparent) 100%);
+  border: 1px solid color-mix(in srgb, #ffe9d9 64%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.88),
+    inset 0 -1px 0 rgba(255,201,181,.38),
+    inset 1px 0 0 rgba(255,255,255,.22),
+    inset -1px 0 0 rgba(255,255,255,.22),
+    0 2px 6px rgba(20,6,3,.30);
+}
+`;
+  var el = document.getElementById(STYLE_ID) || document.createElement('style');
+  el.id = STYLE_ID;
+  el.textContent = css;
+  if (!el.parentNode) document.head.appendChild(el);
+
+  var STYLE_KEY = 'sv_widget_style';
+  /* v4 面板打开时会用页面加载时的旧闭包值回写 sv_widget_style，所以另存一份本次会话的真实选择 */
+  var MIRROR_KEY = 'sv_widget_style_v56';
+  var PREV_KEY = 'sv_liquid_prev_preset';
+  var LIQUID_IDS = ['liquid-glass', 'translucent-crimson'];
+  var PRESET_IDS = ['sunlit-tea', 'deep-sea', 'sakura-blush', 'ink-bamboo', 'night-amethyst',
+                    'liquid-glass', 'crimson-glow', 'translucent-crimson'];
+  var PRESET_LABELS = ['暖阳米茶', '深海夜航', '碧玺绯晶', '墨竹青山', '彩叶青黛',
+                       '液体玻璃', '黑红磨砂', '黑红液体玻璃'];
+
+  function readCfg() {
+    try { return (typeof store !== 'undefined' && store.get) ? (store.get('sv_appearance', {}) || {}) : {}; }
+    catch (e) { return {}; }
+  }
+  function presetIdOf(cfg) {
+    var text = typeof cfg.customCss === 'string' ? cfg.customCss : '';
+    var m = text.match(/@sv-theme-preset:([\w-]+)/);
+    if (m && PRESET_IDS.indexOf(m[1]) >= 0) return m[1];
+    if (!m && window.__svThemeExtras && typeof window.__svThemeExtras.detect === 'function') {
+      try {
+        var d = window.__svThemeExtras.detect(text);
+        if (d && PRESET_IDS.indexOf(d) >= 0) return d;
+      } catch (e) {}
+    }
+    if (!m && text) {
+      /* 色板类预设（暖阳米茶 ~ 彩叶青黛）没有 @sv-theme-preset 标记：从 v52 主题来源记录取 id */
+      try {
+        var st = JSON.parse(localStorage.getItem('sv_theme_source_v52') || 'null');
+        if (st && st.kind === 'preset' && PRESET_IDS.indexOf(st.id) >= 0) return st.id;
+      } catch (e2) {}
+    }
+    return '';
+  }
+  function liquidKind() {
+    var id = presetIdOf(readCfg());
+    return LIQUID_IDS.indexOf(id) >= 0 ? id : '';
+  }
+  function widgetStyle() {
+    return document.body.getAttribute('data-wstyle') === 'glass' ? 'glass' : 'chrome';
+  }
+  function activeOption() {
+    return liquidKind() ? 'liquid' : widgetStyle();
+  }
+
+  function applyWidgetStyle(style) {
+    var v = style === 'glass' ? 'glass' : 'chrome';
+    document.body.setAttribute('data-wstyle', v);
+    try { localStorage.setItem(STYLE_KEY, v); localStorage.setItem(MIRROR_KEY, v); } catch (e) {}
+  }
+  function savedWidgetStyle() {
+    var v = '';
+    try { v = localStorage.getItem(MIRROR_KEY) || localStorage.getItem(STYLE_KEY) || ''; } catch (e) {}
+    return v === 'glass' ? 'glass' : (v === 'chrome' ? 'chrome' : '');
+  }
+  function applyPreset(idx, label) {
+    if (typeof window.__svApplyThemeV52 !== 'function') return false;
+    window.__svApplyThemeV52('preset', idx, label);
+    return true;
+  }
+  function leaveLiquid() {
+    var prev = -1;
+    try { prev = parseInt(localStorage.getItem(PREV_KEY) || '-1', 10); } catch (e) {}
+    if (isFinite(prev) && prev >= 0 && prev < PRESET_IDS.length && LIQUID_IDS.indexOf(PRESET_IDS[prev]) < 0) {
+      applyPreset(prev, PRESET_LABELS[prev]);
+    } else if (typeof window.__svApplyThemeV52 === 'function') {
+      window.__svApplyThemeV52('palette', 'silver-weave', '黑版 · 深墨');
+    }
+  }
+  function choose(style) {
+    if (style === 'liquid') {
+      if (liquidKind() === 'liquid-glass') { sync(); return; }
+      var curId = presetIdOf(readCfg());
+      if (curId && LIQUID_IDS.indexOf(curId) < 0) {
+        try { localStorage.setItem(PREV_KEY, String(PRESET_IDS.indexOf(curId))); } catch (e) {}
+      }
+      applyWidgetStyle('glass');
+      applyPreset(5, PRESET_LABELS[5]);
+      if (typeof toast === 'function') toast('桌面风格：液态玻璃');
+      sync();
+      return;
+    }
+    style = style === 'glass' ? 'glass' : 'chrome';
+    if (liquidKind()) leaveLiquid();
+    applyWidgetStyle(style);
+    if (typeof toast === 'function') toast('桌面风格：' + (style === 'glass' ? '透明' : '电镀'));
+    sync();
+  }
+
+  function buildBox(box) {
+    var act = activeOption();
+    var defs = [['chrome', '电镀'], ['glass', '透明'], ['liquid', '液态玻璃']];
+    box.innerHTML = '<h3>桌面风格</h3><div class="iw-style-row">' + defs.map(function (d) {
+      var on = d[0] === act;
+      return '<button type="button" class="iw-style-opt' + (on ? ' is-on' : '') + '" data-style="' + d[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '"><i></i>' + d[1] + '</button>';
+    }).join('') + '</div>';
+    box.querySelectorAll('.iw-style-opt').forEach(function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        choose(b.getAttribute('data-style'));
+      });
+    });
+  }
+  function sync() {
+    var act = activeOption();
+    document.querySelectorAll('.__desktop_editor .iw-style-opt').forEach(function (b) {
+      var on = b.getAttribute('data-style') === act;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  /* 等桌面 v4 面板入口就绪后再包一层：每次打开面板都把两选一重建为三选一并按真实状态高亮 */
+  function wrapEditor() {
+    if (typeof window.showDesktopEditor !== 'function' || window.showDesktopEditor.__svLiquidWrap) return;
+    var orig = window.showDesktopEditor;
+    var wrapped = function () {
+      var r = orig.apply(this, arguments);
+      try {
+        /* v4 的 setStyle(currentStyle) 用的是页面加载时的旧闭包值，会把本次会话里改过的
+           电镀 / 透明 又写回去；这里按镜像记录复位 body 属性与旧键，再按真实状态重建三选一 */
+        var saved = savedWidgetStyle();
+        if (saved) {
+          document.body.setAttribute('data-wstyle', saved);
+          try { localStorage.setItem(STYLE_KEY, saved); } catch (e1) {}
+        }
+        var panel = document.querySelector('.__desktop_editor');
+        var box = panel && panel.querySelector('.iw-style-box');
+        if (box) {
+          buildBox(box);
+          sync();
+        }
+      } catch (e) {}
+      return r;
+    };
+    wrapped.__svLiquidWrap = 1;
+    window.showDesktopEditor = wrapped;
+  }
+  /* 启动时以镜像键为准，修正 v4 可能被旧闭包写坏的 sv_widget_style / body 属性 */
+  var bootSaved = savedWidgetStyle();
+  if (bootSaved) {
+    document.body.setAttribute('data-wstyle', bootSaved);
+    try { localStorage.setItem(STYLE_KEY, bootSaved); } catch (e0) {}
+  }
+  wrapEditor();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wrapEditor, { once: true });
+  else wrapEditor();
 })();
 </script>
 </body>
